@@ -2,7 +2,7 @@ import os, subprocess, sys
 import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-ROOT = "${ROOT}"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, sys.argv[1] if len(sys.argv) > 1 else "output.mp4")
 W, H = 96, 54
 raw = subprocess.run(["ffmpeg","-v","error","-i",OUT,"-vf","fps=20,scale=%d:%d"%(W,H),

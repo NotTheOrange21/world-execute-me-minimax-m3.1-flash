@@ -1,12 +1,21 @@
 #!/usr/bin/env python3
-import os
+import subprocess, os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+def delivered_audio(path):
+    """the delivered file's own audio, as mono 44.1 kHz - extracted on demand
+    so that no hand-made intermediate is needed to verify the film"""
+    tmp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_out_audio.wav")
+    if not os.path.exists(tmp) or os.path.getmtime(tmp) < os.path.getmtime(path):
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", path, "-ac", "1", "-ar",
+                        "44100", "-c:a", "pcm_s16le", tmp], check=True)
+    return wave.open(tmp, "rb")
 
 """verify_output.py — independent verification of the delivered output.mp4."""
 import json, os, subprocess, sys, wave
 import numpy as np
 
-ROOT = "${ROOT}"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "output.mp4")
 WORK = os.path.join(ROOT, "work")
 WAV = os.path.join(WORK, "out_audio.wav")
@@ -44,7 +53,7 @@ print("  has video + audio     :", len(vs) == 1 and len(as_) == 1)
 # ---------- 2. decode the delivered audio ----------
 subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", OUT, "-vn", "-ac", "1",
                 "-ar", "44100", WAV], check=True)
-w = wave.open(WAV, "rb"); n = w.getnframes(); sr = w.getframerate()
+w = delivered_audio(OUT); n = w.getnframes(); sr = w.getframerate()
 x = np.frombuffer(w.readframes(n), dtype="<i2").astype(np.float32) / 32768.0
 w.close()
 dur = len(x) / sr

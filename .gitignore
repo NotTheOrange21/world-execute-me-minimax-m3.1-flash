@@ -32,6 +32,7 @@ venv/
 # ---- analysis intermediates and probe output (all regenerable) ----
 work/audio_mono.wav
 work/out_audio.wav
+work/_out_audio.wav
 work/*.png
 work/*.txt
 work/check*.json

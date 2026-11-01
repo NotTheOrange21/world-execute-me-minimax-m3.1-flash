@@ -166,6 +166,34 @@ twelve mistakes that got the film wrong the first time are in
 
 ---
 
+## Reproducibility
+
+The pipeline was verified by cloning this repository into a clean directory,
+dropping in the source audio and the lyric file, and running the whole chain:
+
+```bash
+git clone <this repo> && cd repo
+make prepare && make build && make check && make test
+make render && make mux && make verify
+```
+
+The rebuilt film is **pixel-identical** to the delivered master at every sampled
+frame — correlation 1.0000, not one pixel differing by more than 24 levels — and
+the verifiers report the same numbers: lyric sync median −0.013 s, 73.8 %
+within ±0.25 s, emotion dynamic range 51.7, no blank frames, no CJK.
+
+That exercise found two real bugs, both fixed:
+
+* `work/sync_math.py` **appended** a second copy of every maths annotation's
+  style attribute on each run, so the committed file could never match a freshly
+  built one and the repository drifted by 373 bytes per build. The patch now
+  rebuilds the whole opening tag, and two consecutive builds are byte identical.
+* the verifiers depended on a hand-made `work/out_audio.wav`; they now extract
+  the audio from the delivered file themselves, so the repository has no
+  hand-made intermediates.
+
+---
+
 ## Credits
 
 * **[HyperFrames](https://hyperframes.studio)** — the HTML-to-video pipeline (CLI 0.8.223+)

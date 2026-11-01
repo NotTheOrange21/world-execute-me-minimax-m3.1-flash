@@ -3,7 +3,7 @@ import os, re, io, sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 CJK = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
-MV = "${ROOT}/mv"
+MV = os.path.join(ROOT, "mv")
 files = ["index.html", "compositions/stage.html", "compositions/captions.html",
          "compositions/events.html",
          "compositions/overlay.html", "assets/beatgrid.js", "assets/lyrics.js", "design.md"]
@@ -15,8 +15,10 @@ for f in files:
     hits = CJK.findall(txt)
     total += len(hits)
     print("  %-30s %d CJK" % (f, len(hits)))
-lrc = io.open("${ROOT}/world.execute(me);.lrc", encoding="utf-8").read()
-print("  %-30s %d CJK  (the ORIGINAL bilingual lrc, reference only)" % ("world.execute(me);.lrc", len(CJK.findall(lrc))))
+lrc_path = os.path.join(ROOT, "world.execute(me);.lrc")
+if os.path.exists(lrc_path):
+    lrc = io.open(lrc_path, encoding="utf-8").read()
+    print("  %-30s %d CJK  (the ORIGINAL bilingual lrc, reference only)" % ("world.execute(me);.lrc", len(CJK.findall(lrc))))
 print("  TOTAL CJK in the rendered project: %d" % total)
 
 print()

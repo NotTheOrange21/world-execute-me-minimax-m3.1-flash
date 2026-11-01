@@ -1,17 +1,26 @@
 #!/usr/bin/env python3
-import os
+import subprocess, os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+def delivered_audio(path):
+    """the delivered file's own audio, as mono 44.1 kHz - extracted on demand
+    so that no hand-made intermediate is needed to verify the film"""
+    tmp = os.path.join(os.path.dirname(os.path.abspath(__file__)), "_out_audio.wav")
+    if not os.path.exists(tmp) or os.path.getmtime(tmp) < os.path.getmtime(path):
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", path, "-ac", "1", "-ar",
+                        "44100", "-c:a", "pcm_s16le", tmp], check=True)
+    return wave.open(tmp, "rb")
 
 """verify_visual.py — (a) robust lyric-sync estimator on the delivered audio,
    (b) the emotion curve measured from the delivered video itself."""
 import json, os, re, subprocess, wave
 import numpy as np
 
-ROOT = "${ROOT}"
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "output.mp4")
 WORK = os.path.join(ROOT, "work")
 
-w = wave.open(os.path.join(WORK, "out_audio.wav"), "rb")
+w = delivered_audio(OUT)
 n, sr = w.getnframes(), w.getframerate()
 x = np.frombuffer(w.readframes(n), dtype="<i2").astype(np.float32) / 32768.0
 w.close()
