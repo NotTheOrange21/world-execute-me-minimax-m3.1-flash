@@ -89,8 +89,8 @@ cd world.execute-me
 #      world.execute(me);.lrc
 
 python3 -m pip install -r requirements.txt   # numpy + Pillow
-make deps
 
+make prepare      # 解码原始音频并跑分析阶段（只需一次）
 make build        # 重新生成所有产物
 make check        # lint + 质量门
 make test         # 数学段状态机单元测试

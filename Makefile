@@ -1,6 +1,7 @@
 # world.execute(me); - the MV pipeline
 #
 #   make help      list the targets
+#   make prepare   decode the source audio and run the analysis stage (once)
 #   make build     regenerate every generated file from the source material
 #   make check     lint + the seven-category quality gate
 #   make test      the maths state-machine unit test
@@ -18,13 +19,16 @@ export FFMPEG_ENCODE_TIMEOUT_MS := 2400000
 
 $(shell mkdir -p "$(ROOT)/work/home" "$(ROOT)/.npm-cache")
 
-.PHONY: help deps build check test render mux verify all clean
+.PHONY: help deps prepare build check test render mux verify all clean
 
 help:
 	@grep -E '^#   ' $(MAKEFILE_LIST) | sed 's/^#   //'
 
 deps:
 	python3 -m pip install -r requirements.txt
+
+prepare:
+	bash work/prepare.sh
 
 build:
 	bash work/rebuild_all.sh
@@ -46,7 +50,7 @@ verify:
 	bash work/verify_all.sh
 	python3 work/audit_cjk.py
 
-all: build check test render mux verify
+all: prepare build check test render mux verify
 
 clean:
 	rm -rf render work/_snapshot work/snapcmp

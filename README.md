@@ -94,8 +94,8 @@ cd world.execute-me
 #      world.execute(me);.lrc
 
 python3 -m pip install -r requirements.txt   # numpy + Pillow
-make deps
 
+make prepare      # decode the source audio + run the analysis stage (once)
 make build        # regenerate every generated file
 make check        # lint + the quality gate
 make test         # the maths state machine
