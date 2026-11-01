@@ -21,7 +21,7 @@ fi
 
 echo "=== decoding the source audio ==="
 ffmpeg -y -v error -i "$SRC" -ac 1 -ar 44100 -c:a pcm_s16le "$ROOT/work/audio_mono.wav"
-ffmpeg -y -v error -i "$SRC" -c:a aac -b:a 192k -ar 44100 -ac 2 "$ROOT/mv/assets/track.m4a"
+ffmpeg -y -v error -i "$SRC" -c:a aac -b:a 96k -ar 44100 -ac 2 "$ROOT/mv/assets/track.m4a"
 ls -la "$ROOT/work/audio_mono.wav" "$ROOT/mv/assets/track.m4a"
 
 echo ""

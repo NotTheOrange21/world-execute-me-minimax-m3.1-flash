@@ -49,16 +49,23 @@ def name_end(i):
 n = 0
 for fi, f in enumerate(figs):
     for lid in f["labels"]:
-        pat = re.compile(r'(id="' + lid + r'" data-start=")[^"]*(" data-duration=")[^"]*(")([^"]*)(")')
+        # the whole opening tag is rebuilt, so this patch is idempotent:
+        # an earlier version appended a second style attribute on every run
+        pat = re.compile(r'<span([^>]*\bid="' + lid + r'"[^>]*)>')
         m = pat.search(ov)
         if not m:
             print("  MISSING label", lid)
             continue
+        attrs = m.group(1)
+        cls = re.search(r'class="([^"]*)"', attrs)
+        hf = re.search(r'data-hf-id="([^"]*)"', attrs)
         x, y = POS[lid]
         ne = name_end(fi)
-        new = m.group(1) + ("%.2f" % f["t0"]) + m.group(2) + ("%.2f" % (ne - f["t0"])) + m.group(3) + \
-              ' style="left:%dpx; top:%dpx;"' % (x, y) + m.group(5)
-        ov = ov[:m.start()] + new + ov[m.end():]
+        tag = '<span class="%s"%s id="%s" data-start="%.2f" data-duration="%.2f" style="left:%dpx; top:%dpx;">' % (
+            cls.group(1) if cls else "mlab clip",
+            (' data-hf-id="%s"' % hf.group(1)) if hf else "",
+            lid, f["t0"], ne - f["t0"], x, y)
+        ov = ov[:m.start()] + tag + ov[m.end():]
         n += 1
 open(ov_path, "w", encoding="utf-8").write(ov)
 print("overlay: %d annotations synced" % n)
