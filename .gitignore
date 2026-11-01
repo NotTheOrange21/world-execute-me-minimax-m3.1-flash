@@ -1,0 +1,44 @@
+# ---- the rendered film: too large for git, attach it to a release ----
+output.mp4
+render/
+
+# ---- the source material: the author's own recording and lyrics ----
+# The repository ships without them so that the audio stays with its author.
+# Delete these two lines if you own the material and want a self-contained repo.
+*.aac
+*.lrc
+
+# ---- derived audio ----
+mv/assets/track.m4a
+
+# ---- copies the pipeline drops into the project directory ----
+mv/beatgrid.json
+mv/lyrics_en.json
+
+# ---- node / hyperframes ----
+node_modules/
+.npm-cache/
+work/home/
+mv/.hyperframes/
+mv/.thumbnails/
+mv/.waveform-cache/
+
+# ---- python ----
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# ---- analysis intermediates and probe output (all regenerable) ----
+work/audio_mono.wav
+work/out_audio.wav
+work/*.png
+work/*.txt
+work/check*.json
+work/check*.err
+work/render*.log
+work/_snapshot/
+work/snapcmp/
+
+# ---- os ----
+.DS_Store

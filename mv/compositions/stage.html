@@ -1,0 +1,1056 @@
+<template>
+  <style>
+    #root { position: absolute; inset: 0; overflow: hidden; background: #04060c; }
+    #gl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+  </style>
+
+  <div data-hf-id="hf-h0mv" id="root" data-composition-id="stage" data-width="1920" data-height="1080">
+    <canvas data-hf-id="hf-7ba3" id="gl"></canvas>
+  </div>
+
+  <!-- three.js is loaded here because this is the only composition that uses it -->
+  <script src="assets/three.min.js"></script>
+
+  <script>
+  (function () {
+    "use strict";
+
+    var BG   = window.__HF_BEATGRID;
+    var DURATION = BG.duration;
+    var NB   = 16;                       /* spectrum bands */
+    var RES_X = 1920, RES_Y = 1080;
+    var SCALE = 0.6667;                  /* internal render scale (perf knob) */
+    var W = Math.round(RES_X * SCALE), H = Math.round(RES_Y * SCALE);
+
+    /* ---------------------------------------------------------------- utils */
+    function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+    function lerp(a, b, t) { return a + (b - a) * t; }
+    function smoothstep(e0, e1, x) { var t = clamp((x - e0) / (e1 - e0), 0, 1); return t * t * (3 - 2 * t); }
+    function mulberry32(a) {
+      return function () {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        var t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+    /* piecewise keyframe lookup with smooth interpolation */
+    function keyLerp(keys, t) {
+      if (t <= keys[0][0]) return keys[0][1];
+      for (var i = 1; i < keys.length; i++) {
+        if (t <= keys[i][0]) {
+          var t0 = keys[i - 1][0], t1 = keys[i][0];
+          var u = (t1 === t0) ? 0 : (t - t0) / (t1 - t0);
+          u = u * u * (3 - 2 * u);
+          return lerp(keys[i - 1][1], keys[i][1], u);
+        }
+      }
+      return keys[keys.length - 1][1];
+    }
+
+    /* ------------------------------------------------------- analysis data */
+    function unpack(b64) {
+      var bin = window.atob(b64), out = new Float32Array(bin.length);
+      for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i) / 255;
+      return out;
+    }
+    var EFPS = BG.energyFps;
+    var CV = {
+      rms: unpack(BG.curves.rms), low: unpack(BG.curves.low), mid: unpack(BG.curves.mid),
+      high: unpack(BG.curves.high), flux: unpack(BG.curves.flux), voc: unpack(BG.curves.voc),
+      drama: unpack(BG.curves.drama)
+    };
+    var BEATS = BG.beats, DOWN = BG.downbeats, BEAT_IV = BG.beatInterval;
+    var SECTIONS = BG.sections;
+
+    /* ------------------------------------------------------------- shaders */
+    var NOISE_GLSL = [
+      "float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453123); }",
+      "float vnoise(vec2 p){",
+      "  vec2 i=floor(p), f=fract(p); vec2 u=f*f*(3.0-2.0*f);",
+      "  return mix(mix(h21(i), h21(i+vec2(1.0,0.0)), u.x),",
+      "             mix(h21(i+vec2(0.0,1.0)), h21(i+vec2(1.0,1.0)), u.x), u.y);",
+      "}",
+      "float fbm(vec2 p){ float v=0.0,a=0.5; for(int i=0;i<5;i++){ v+=a*vnoise(p); p=p*2.03+vec2(1.7,9.2); a*=0.5; } return v; }"
+    ].join("\n");
+
+    var BG_VERT = [
+      "varying vec2 vUv;",
+      "void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }"
+    ].join("\n");
+
+    /* --- background: the simulation field ---------------------------------- */
+    var BG_FRAG = [
+      "precision highp float;",
+      "varying vec2 vUv;",
+      "uniform vec2  uRes;",
+      "uniform float uTime, uLow, uMid, uHigh, uEnergy, uWarm, uFault, uGrid, uRectify, uBeat, uDensity, uCollapse;",
+      "uniform float uReconfig, uShutter, uErase, uEmpty, uCage, uSecFlash, uBar, uSweep, uReticle;",
+      "uniform float uHalt, uHaltPoint;",
+      "uniform vec3  uCold, uWarmCol, uFaultCol;",
+      NOISE_GLSL,
+      "void main(){",
+      "  vec2 uv = vUv;",
+      "  vec2 p = (uv - 0.5) * vec2(uRes.x/uRes.y, 1.0);",
+      "  /* domain warp */",
+      "  vec2 w = vec2(fbm(p*1.7 + uTime*0.045), fbm(p*1.7 + 5.2 - uTime*0.035));",
+      "  vec2 q = p + (w - 0.5) * (0.30 + 0.55*uEnergy);",
+      "  /* plotter lattice */",
+      "  float gs = 10.0 * (1.0 - 0.30*uReconfig);",
+      "  vec2 f1 = abs(fract(q*gs + 0.5) - 0.5);",
+      "  float d1 = min(f1.x, f1.y);",
+      "  float lw = 0.035 + 0.045*uEnergy;",
+      "  float fine = 1.0 - smoothstep(0.0, lw, d1);",
+      "  vec2 f2 = abs(fract(q*gs/5.0 + 0.5) - 0.5);",
+      "  float d2 = min(f2.x, f2.y);",
+      "  float major = 1.0 - smoothstep(0.0, lw*1.4, d2);",
+      "  float grid = max(fine*0.28, major*0.85) * uGrid;",
+      "  /* world horizon glow behind the core */",
+      "  float rad = length(p*vec2(1.0,1.18));",
+      "  float halo = exp(-rad*rad*6.5) * (0.05 + 0.45*uLow) * (0.30 + 0.70*uEnergy);",
+      "  /* AC ribbon that can be rectified to DC */",
+      "  float wave = sin(p.x*5.5 - uTime*1.1)*0.5;",
+      "  wave = mix(wave, sign(wave)*0.5, uRectify);",
+      "  wave = mix(wave, 0.42, uRectify);",
+      "  float ribbon = exp(-abs(p.y - wave*0.62 - 0.03)*70.0) * (0.20 + 0.55*uMid) * uDensity;",
+      "  /* drifting energy bands */",
+      "  float band = fbm(vec2(p.x*0.7, p.y*1.9 - uTime*0.12));",
+      "  float sweep = smoothstep(0.45, 0.95, band) * uHigh * 0.30;",
+      "  /* fragment erasure: the world is deleted in blocks */",
+      "  float keep = 1.0;",
+      "  if (uErase > 0.001) {",
+      "    vec2 bs = vec2(26.0, 15.0);",
+      "    vec2 bi = floor(uv * bs);",
+      "    float hh = h21(bi);",
+      "    float ord = (bi.x / bs.x) * 0.55 + (bi.y / bs.y) * 0.25 + hh * 0.20;",
+      "    keep = step(clamp(uErase, 0.0, 1.0) * 1.2, ord);",
+      "  }",
+      "  /* the aperture closes: the simulation blinds itself */",
+      "  float shut = 0.0;",
+      "  if (uShutter > 0.001) {",
+      "    float edge = min(uv.x, 1.0 - uv.x);",
+      "    shut = 1.0 - smoothstep(uShutter * 0.5 - 0.02, uShutter * 0.5 + 0.02, edge);",
+      "  }",
+      "  /* one bar sweep crosses the frame, locked to the 4/4 grid */",
+      "  float barY = 1.0 - uBar;",
+      "  float barSweep = exp(-abs(uv.y - barY) * 26.0) * uSweep * (0.25 + 0.75*uLow);",
+      "  /* palette */",
+      "  vec3 base = mix(uCold, uWarmCol, uWarm);",
+      "  base = mix(base, uFaultCol, uFault*0.7);",
+      "  vec3 lineCol = mix(vec3(0.30,0.82,1.0), vec3(1.0,0.24,0.58), uWarm);",
+      "  lineCol = mix(lineCol, vec3(1.0,0.22,0.22), uFault);",
+      "  vec3 col = base;",
+      "  col += lineCol * grid * (0.30 + 0.75*uEnergy);",
+      "  col += mix(vec3(0.25,0.65,1.0), vec3(1.0,0.55,0.22), uWarm) * halo * (0.25 + 0.45*uBeat);",
+      "  col += lineCol * ribbon * 0.55;",
+      "  col += mix(vec3(0.5,0.75,1.0), vec3(1.0,0.5,0.6), uWarm) * sweep;",
+      "  col += lineCol * barSweep * 0.60;",
+      "  col *= keep;",
+      "  col = mix(col, vec3(0.0), shut * 0.92);",
+      "  /* the cage of the trapped finale */",
+      "  if (uCage > 0.002) {",
+      "    float c = uCage;",
+      "    float bx = abs(abs(uv.x - 0.5) - (0.5 - 0.40 * c));",
+      "    float by = abs(abs(uv.y - 0.5) - (0.5 - 0.27 * c));",
+      "    float dl = min(bx, by);",
+      "    float cage = 1.0 - smoothstep(0.0, 0.005 + 0.004 * c, dl);",
+      "    float dg = abs(fract((uv.x + uv.y) * 9.0 - uTime * 0.35) - 0.5);",
+      "    cage += (1.0 - smoothstep(0.0, 0.03, dg)) * 0.30 * c;",
+      "    col += mix(vec3(1.0, 0.42, 0.72), vec3(1.0, 0.75, 0.40), c * 0.5) * cage * 0.9;",
+      "  }",
+      "  /* the execution reticle: the system acquires its target */",
+      "  if (uReticle > 0.002) {",
+      "    vec2 rq = (uv - 0.5) * vec2(uRes.x/uRes.y, 1.0);",
+      "    float rr = length(rq);",
+      "    float ra = atan(rq.y, rq.x);",
+      "    float rings = abs(fract(rr * 6.0 - uTime * 0.22) - 0.5);",
+      "    float ring = 1.0 - smoothstep(0.0, 0.040, rings);",
+      "    float ticks = abs(fract(ra * 1.9099 + uTime * 0.05) - 0.5);",
+      "    float tick = (1.0 - smoothstep(0.0, 0.055, ticks)) * smoothstep(0.16, 0.21, rr) * (1.0 - smoothstep(0.46, 0.52, rr));",
+      "    float cross = (1.0 - smoothstep(0.0, 0.0035, abs(rq.x))) + (1.0 - smoothstep(0.0, 0.0035, abs(rq.y)));",
+      "    cross *= smoothstep(0.05, 0.11, rr) * (1.0 - smoothstep(0.47, 0.53, rr));",
+      "    float ret = (ring * 0.50 + tick * 0.60 + cross * 0.70) * uReticle;",
+      "    col += mix(vec3(1.0, 0.34, 0.28), vec3(1.0, 0.80, 0.40), uWarm) * ret * 0.95;",
+      "  }",
+      "  col += vec3(0.75, 0.92, 1.0) * uSecFlash;",
+      "  /* the process halts: the lattice powers down into a single point of light */",
+      "  if (uHalt > 0.001) {",
+      "    col *= (1.0 - uHalt * 0.90);",
+      "    float hr = dot(uv - 0.5, uv - 0.5);",
+      "    col += vec3(1.0, 0.96, 0.90) * exp(-hr * 1600.0) * uHaltPoint * 2.6;",
+      "    col += vec3(0.55, 0.80, 1.0) * exp(-hr * 120.0) * uHaltPoint * 0.55;",
+      "  }",
+      "  col *= (1.0 - uCollapse);",
+      "  gl_FragColor = vec4(col, 1.0);",
+      "}"
+    ].join("\n");
+
+    /* --- particles --------------------------------------------------------- */
+    var PT_VERT = [
+      "precision highp float;",
+      "attribute vec3 aSeed;",
+      "attribute float aBand;",
+      "attribute float aSize;",
+      "uniform float uTime, uLow, uMid, uHigh, uBeat, uDensity, uFault, uCollapse, uScale, uSpread;",
+      "uniform float uErase, uEmpty, uCage, uHalt;",
+      "uniform float uBand[16];",
+      "varying float vAmp;",
+      "varying float vBand;",
+      "void main(){",
+      "  int bi = int(aBand + 0.5);",
+      "  float amp = 0.0;",
+      "  for (int k = 0; k < 16; k++){ if (k == bi) amp = uBand[k]; }",
+      "  vAmp = amp; vBand = aBand;",
+      "  float t = uTime;",
+      "  float f = aBand / 15.0;",
+      "  float gone = step(1.0 - uEmpty, aSeed.z);",
+      "  float ang = atan(aSeed.y, aSeed.x);",
+      "  float spin = t * (0.06 + 0.30*uMid) * (f*1.8 - 0.6);",
+      "  float rr = (1.15 + aSeed.z*2.6) * (0.72 + 0.42*uSpread) + uLow*0.75*sin(t*1.25 + aSeed.x*6.283);",
+      "  vec3 p = vec3(cos(ang+spin)*rr, sin(ang+spin)*rr*0.58, (aSeed.z-0.5)*2.6 + uMid*0.45*sin(t*1.9 + aSeed.y*6.283));",
+      "  p += uHigh * 0.30 * vec3(sin(t*5.1 + aSeed.y*19.0), cos(t*4.3 + aSeed.z*17.0), sin(t*6.3 + aSeed.x*21.0));",
+      "  p += uFault * 2.2 * vec3(sin(aSeed.x*37.0 + t*3.0), cos(aSeed.y*31.0 + t*2.1), sin(aSeed.z*29.0));",
+      "  p += gone * uEmpty * (2.0 + 3.0*aSeed.x) * vec3(cos(aSeed.x*6.28), sin(aSeed.y*6.28), 0.0);",
+      "  p *= (1.0 - uCage * 0.45);",
+      "  /* the world converges into one point when the process halts */",
+      "  p = mix(p, vec3(0.0, 0.0, 0.0), uHalt * 0.985);",
+      "  p *= (1.0 - uCollapse*0.95);",
+      "  vec4 mv = modelViewMatrix * vec4(p, 1.0);",
+      "  gl_Position = projectionMatrix * mv;",
+      "  float world = aSize * 0.013 * (0.50 + 1.40*amp) * (0.35 + 0.75*uDensity) * (1.0 + 0.45*uBeat) * (1.0 - gone*uEmpty) * (1.0 - uHalt*0.985);",
+      "  gl_PointSize = max(1.0, world * (uScale / max(0.5, -mv.z)));",
+      "}"
+    ].join("\n");
+
+    var PT_FRAG = [
+      "precision highp float;",
+      "varying float vAmp;",
+      "varying float vBand;",
+      "uniform float uWarm, uFault, uOpacity;",
+      "void main(){",
+      "  vec2 c = gl_PointCoord - 0.5;",
+      "  float d = dot(c, c);",
+      "  if (d > 0.25) discard;",
+      "  float a = smoothstep(0.25, 0.0, d);",
+      "  vec3 cold = vec3(0.35, 0.86, 1.0);",
+      "  vec3 warm = vec3(1.0, 0.30, 0.60);",
+      "  vec3 col = mix(cold, warm, uWarm);",
+      "  col = mix(col, vec3(1.0, 0.25, 0.22), uFault);",
+      "  col = mix(col, vec3(1.0, 0.72, 0.35), smoothstep(0.72, 1.0, vBand)*uWarm*0.7);",
+      "  float bright = 0.20 + 1.15*vAmp;",
+      "  gl_FragColor = vec4(col*bright, a*uOpacity*(0.25+0.9*vAmp));",
+      "}"
+    ].join("\n");
+
+    /* --- the core (the program itself) ------------------------------------- */
+    var CORE_VERT = [
+      "precision highp float;",
+      "uniform float uTime, uEgg, uBlob, uSquash, uBeat, uShatter, uFlip, uInv, uScale, uAlpha, uErode;",
+      "varying float vA;",
+      "varying vec3 vN;",
+      "float h31(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719)))*43758.5453); }",
+      "void main(){",
+      "  vec3 sp = normalize(position);",
+      "  vec3 egg = normalize(vec3(position.x*0.66, position.y*1.48, position.z*0.66));",
+      "  vec3 blob = position + 0.26*vec3(sin(position.y*3.3+1.0), sin(position.z*2.9+0.4), sin(position.x*3.7+2.1));",
+      "  vec3 p = mix(sp, egg, uEgg);",
+      "  p = mix(p, blob, uBlob);",
+      "  p.y *= (1.0 - 0.20*uSquash);",
+      "  p *= uScale * (1.0 + 0.085*uBeat);",
+      "  if (uInv > 0.5) p.y = -p.y;",
+      "  float r0 = h31(floor(position*97.0));",
+      "  p += (vec3(r0, h31(position+3.17), h31(position+7.71)) - 0.5) * uShatter * 2.6;",
+      "  /* the execution erodes the core chunk by chunk */",
+      "  p = mix(p, p * 0.05, step(1.0 - uErode, r0));",
+      "  float ang = uFlip * 3.14159265;",
+      "  float ca = cos(ang), sa = sin(ang);",
+      "  vec3 r = vec3(p.x*ca + p.z*sa, p.y, -p.x*sa + p.z*ca);",
+      "  vA = uAlpha * (1.0 - uShatter*0.45);",
+      "  vN = normalize(normalMatrix * normal);",
+      "  gl_Position = projectionMatrix * modelViewMatrix * vec4(r, 1.0);",
+      "}"
+    ].join("\n");
+
+    var CORE_FRAG = [
+      "precision highp float;",
+      "varying float vA;",
+      "varying vec3 vN;",
+      "uniform vec3 uColA, uColB;",
+      "uniform float uWarm, uFault, uBeat, uTime;",
+      "void main(){",
+      "  float fres = pow(1.0 - abs(dot(normalize(vN), vec3(0.0,0.0,1.0))), 2.2);",
+      "  vec3 col = mix(uColA, uColB, fres);",
+      "  col = mix(col, vec3(1.0,0.28,0.28), uFault*0.85);",
+      "  float pulse = 0.45 + 0.75*uBeat;",
+      "  gl_FragColor = vec4(col*pulse, vA*(0.12 + 0.85*fres));",
+      "}"
+    ].join("\n");
+
+    /* --- maths notation ---------------------------------------------------- */
+    var MATH_VERT = [
+      "precision highp float;",
+      "attribute float aOrder;",
+      "attribute float aGroup;",
+      "uniform float uReveal[8];",
+      "uniform float uAlpha[8];",
+      "uniform float uTime;",
+      "varying float vA;",
+      "varying float vOrd;",
+      "void main(){",
+      "  int gi = int(aGroup + 0.5);",
+      "  float rev = 0.0; float al = 0.0;",
+      "  for (int k = 0; k < 8; k++){ if (k == gi){ rev = uReveal[k]; al = uAlpha[k]; } }",
+      "  if (aOrder > rev){ gl_Position = vec4(3.0,3.0,3.0,1.0); vA = 0.0; return; }",
+      "  vA = al; vOrd = aOrder;",
+      "  vec3 p = position;",
+      "  p.z += 0.06*sin(position.x*1.4 + uTime*1.2);",
+      "  gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0);",
+      "}"
+    ].join("\n");
+
+    var MATH_FRAG = [
+      "precision highp float;",
+      "varying float vA;",
+      "varying float vOrd;",
+      "uniform vec3 uCol;",
+      "uniform float uHot;",
+      "uniform float uPlot;",
+      "void main(){",
+      "  float head = 1.0 - smoothstep(0.0, 0.06, vOrd - 0.94);",
+      "  float spark = 1.0 - smoothstep(0.0, 0.030, abs(vOrd - uPlot));",
+      "  vec3 col = mix(uCol, vec3(1.0), head*0.85 + uHot*0.25 + spark*1.2);",
+      "  gl_FragColor = vec4(col, vA*(0.80 + 0.80*head) * (1.0 + 2.4*spark));",
+      "}"
+    ].join("\n");
+
+    var MATH_PT_VERT = [
+      "precision highp float;",
+      "attribute float aOrder;",
+      "attribute float aGroup;",
+      "uniform float uReveal[8];",
+      "uniform float uAlpha[8];",
+      "uniform float uTime, uScale;",
+      "varying float vA;",
+      "varying float vOrd;",
+      "void main(){",
+      "  int gi = int(aGroup + 0.5);",
+      "  float rev = 0.0; float al = 0.0;",
+      "  for (int k = 0; k < 8; k++){ if (k == gi){ rev = uReveal[k]; al = uAlpha[k]; } }",
+      "  if (aOrder > rev){ gl_Position = vec4(3.0,3.0,3.0,1.0); gl_PointSize = 0.0; vA = 0.0; vOrd = 0.0; return; }",
+      "  vA = al; vOrd = aOrder;",
+      "  vec4 mv = modelViewMatrix * vec4(position, 1.0);",
+      "  gl_Position = projectionMatrix * mv;",
+      "  gl_PointSize = max(1.0, 0.085 * (uScale / max(0.5, -mv.z)));",
+      "}"
+    ].join("\n");
+
+    var MATH_PT_FRAG = [
+      "precision highp float;",
+      "varying float vA;",
+      "varying float vOrd;",
+      "uniform vec3 uCol;",
+      "uniform float uPlot;",
+      "void main(){",
+      "  vec2 c = gl_PointCoord - 0.5;",
+      "  float d = dot(c,c);",
+      "  if (d > 0.25) discard;",
+      "  float spark = 1.0 - smoothstep(0.0, 0.06, abs(vOrd - uPlot));",
+      "  gl_FragColor = vec4(uCol*(2.3 + 2.4*spark), vA*smoothstep(0.25,0.0,d)*(1.0 + 1.6*spark));",
+      "}"
+    ].join("\n");
+
+    /* --- post -------------------------------------------------------------- */
+    var POST_VERT = [
+      "varying vec2 vUv;",
+      "void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }"
+    ].join("\n");
+
+    var POST_FRAG = [
+      "precision highp float;",
+      "varying vec2 vUv;",
+      "uniform sampler2D tDiffuse;",
+      "uniform vec2 uRes;",
+      "uniform float uTime, uAberr, uBloom, uGrain, uScan, uFault, uCollapse, uVig, uFlash, uPulse;",
+      NOISE_GLSL,
+      "void main(){",
+      "  vec2 uv = vUv;",
+      "  float slice = floor(uv.y * 44.0);",
+      "  float j = (h21(vec2(slice, floor(uTime*28.0))) - 0.5);",
+      "  uv.x += j * 0.045 * uFault;",
+      "  uv.y += j * 0.006 * uFault;",
+      "  vec2 dir = uv - 0.5;",
+      "  float amt = uAberr * 0.0055 * (0.25 + length(dir));",
+      "  vec3 col;",
+      "  col.r = texture2D(tDiffuse, uv + dir*amt).r;",
+      "  col.g = texture2D(tDiffuse, uv).g;",
+      "  col.b = texture2D(tDiffuse, uv - dir*amt).b;",
+      "  if (uBloom > 0.002){",
+      "    vec3 b = vec3(0.0);",
+      "    float r = 0.0045 * uBloom;",
+      "    for (int i = 0; i < 8; i++){",
+      "      float a = float(i) * 0.7853981;",
+      "      b += texture2D(tDiffuse, uv + vec2(cos(a), sin(a))*r).rgb;",
+      "    }",
+      "    col += max(b/8.0 - 0.42, 0.0) * uBloom * 1.15;",
+      "  }",
+      "  float sc = 0.5 + 0.5*sin(uv.y * uRes.y * 1.7);",
+      "  col *= 1.0 - uScan * (0.25 + 0.5*sc) * 0.30;",
+      "  float g = h21(uv*uRes + fract(uTime)*137.0) - 0.5;",
+      "  col += g * uGrain;",
+      "  col = mix(col, vec3(col.r*1.25, col.g*0.22, col.b*0.22), uFault*0.55);",
+      "  col += (h21(uv*uRes*0.5 + uTime*13.0) - 0.5) * uFault * 0.30;",
+      "  if (uPulse > 0.002){",
+      "    float pr = length(dir * vec2(uRes.x/uRes.y, 1.0));",
+      "    float ringR = (1.0 - uPulse) * 0.82;",
+      "    float pring = exp(-pow((pr - ringR) * 26.0, 2.0));",
+      "    col += mix(vec3(1.0,0.42,0.72), vec3(0.62,0.86,1.0), 0.30) * pring * uPulse * 0.75;",
+      "  }",
+      "  float v = 1.0 - dot(dir,dir) * uVig;",
+      "  col *= clamp(v, 0.0, 1.0);",
+      "  col += vec3(0.75, 0.92, 1.0) * uFlash;",
+      "  col *= (1.0 - uCollapse);",
+      "  gl_FragColor = vec4(col, 1.0);",
+      "}"
+    ].join("\n");
+
+    /* ------------------------------------------------------------ director keys */
+    /* warmth: cold = the simulation, warm = the feeling */
+    var WARM_KEYS = [
+      [0,0],[13.4,0],[15.6,0.9],[29.4,0.9],[31.2,0.05],
+      [58.4,0.05],[60.6,0.95],[72.8,0.95],[75.2,0.05],
+      [102.4,0.05],[105.0,0.9],[118.0,0.9],[119.6,0.08],
+      [128.2,0.08],[129.0,0.0],[133.2,0.0],[134.2,0.12],
+      [161.8,0.05],[164.0,1.0],[191.4,1.0],[193.6,0.0],[212,0.0]
+    ];
+    /* overall intensity 0..1 (the 1..5 ladder of design.md, rescaled) */
+    var INT_KEYS = [
+      [0,0.05],[14.4,0.05],[16.6,0.55],[29.4,0.60],[31.2,0.18],
+      [58.4,0.18],[61.0,0.80],[72.6,0.86],[75.2,0.35],[100.0,0.30],
+      [104.0,0.62],[118.0,0.60],[119.6,0.35],[128.2,0.42],[129.0,0.16],
+      [133.2,0.20],[140.0,0.18],[148.0,0.45],[155.0,0.45],[156.6,0.10],
+      [161.6,0.10],[163.6,0.95],[176.0,1.0],[191.0,0.92],[193.2,0.16],
+      [204.0,0.10],[206.6,0.0],[212,0.0]
+    ];
+    /* AC -> DC rectification, hard steps on the "switch" lyrics */
+    var RECT_KEYS = [
+      [0,0],[43.94,0],[44.0,0.55],[45.94,0.55],[46.0,1.0],[51.6,1.0],[53.6,0.16],
+      [87.94,0.16],[88.0,0.8],[89.94,0.8],[90.0,0.0],[133.0,0.0],[134.0,0.38],
+      [161.8,0.38],[163.0,0.92],[192.4,0.92],[194.4,0.32],[212,0.12]
+    ];
+    /* the fault at 2:09 rebuilds in discrete slices */
+    function faultAt(t) {
+      if (t < 128.9 || t > 132.2) return 0;
+      if (t < 129.02) return (t - 128.9) / 0.12;
+      if (t < 129.9) return 1;
+      var u = (t - 129.9) / (131.9 - 129.9);
+      var steps = 8, k = Math.min(steps, Math.floor(u * steps));
+      return 1 - k / steps;
+    }
+    function collapseAt(t) {
+      if (t < 192.8) return 0;
+      if (t < 197.0) return 0.14 * (t - 192.8) / 4.2;
+      if (t < 205.0) return 0.14 + 0.36 * (t - 197.0) / 8.0;
+      if (t < STOP_T) return 0.50 + 0.10 * (t - 205.0) / 2.0;
+      if (t < FLASH_BEAT) return 0.60 + 0.18 * (t - STOP_T) / (FLASH_BEAT - STOP_T);
+      if (t < COLLAPSE_BEAT) return 0.78 + 0.19 * (t - FLASH_BEAT) / (COLLAPSE_BEAT - FLASH_BEAT);
+      return 0.97 + 0.03 * (t - COLLAPSE_BEAT) / (211.975 - COLLAPSE_BEAT);
+    }
+    /* body silhouettes from the "body" verse */
+    /* the body verse: every shape belongs to the line that names it.
+       The tabby cat (81.0 - 85.0 s) gets no morph at all - it only purrs, so
+       the core holds still while the purr is drawn on the paper. */
+    function bodyMorph(t) {
+      var egg = smoothstep(74.4, 75.4, t) * (1 - smoothstep(76.2, 77.0, t));
+      var squash = smoothstep(77.2, 78.2, t) * (1 - smoothstep(80.2, 81.0, t));
+      /* nothing else in the body verse: from the tabby cat (81 s) to the end
+         of the verse the core holds its shape - it only purrs, and the only
+         god is no shape at all */
+      var blob = 0;
+      return { egg: egg, squash: squash, blob: blob };
+    }
+
+    /* the maths verse: one drawing per lyric line, absolute seconds.
+       Every figure is drawn by the plotter (t0 -> t1), held (t1 -> t2) and then
+       un-drawn (t2 -> t3): the stroke retracts back to the origin and is gone
+       before the next figure starts. Nothing is ever left on the sheet. */
+    /* MATH_PLAN:BEGIN - generated by work/sync_math.py from work/mathplan.json */
+    var MATH_PLAN = [
+      { g: 0, t0: 29.00, t1: 30.30, t2: 30.55, t3: 30.85 },
+      { g: 1, t0: 31.00, t1: 32.30, t2: 32.55, t3: 32.85 },
+      { g: 2, t0: 33.00, t1: 33.70, t2: 33.85, t3: 34.05 },
+      { g: 3, t0: 34.20, t1: 35.90, t2: 36.35, t3: 36.85 },
+      { g: 4, t0: 37.00, t1: 37.70, t2: 37.85, t3: 38.05 },
+      { g: 5, t0: 38.20, t1: 39.30, t2: 39.55, t3: 39.85 },
+      { g: 6, t0: 40.00, t1: 41.20, t2: 43.25, t3: 43.80 },
+      { g: 7, t0: 42.00, t1: 42.90, t2: 43.25, t3: 43.80 }
+    ];
+    /* MATH_PLAN:END */
+
+    /* the metronome halts with the last "Execution": the beat that carries the
+       final word's vocal attack, measured by work/align_lyrics.py ---------- */
+    var STOP_T = BG.stopAt || 206.007;
+    var dbcStop = downbeatCountAt(STOP_T);
+    var biStop = beatIndexAt(STOP_T);
+    var barPhaseStop = ((biStop % 4) + clamp((STOP_T - BEATS[biStop]) / BEAT_IV, 0, 1)) / 4.0;
+    /* the beats that follow the halt: the whole ending - the convergence, the
+       last point of light, the final flash, the collapse - is locked to them,
+       so the film ends exactly on the metronome and not a frame beside it */
+    var STOP_B = [];
+    for (var sbi = biStop + 1; sbi <= biStop + 10 && sbi < BEATS.length; sbi++) STOP_B.push(BEATS[sbi]);
+    var FLASH_BEAT = STOP_B[4];   /* the beat the last light goes out on */
+    var POINT_BEAT = STOP_B[2];   /* the beat the point of light starts to rise */
+    var COLLAPSE_BEAT = STOP_B[7];
+
+    function mathState(t) {
+      var rev = new Float32Array(8), al = new Float32Array(8);
+      var global = 1 - smoothstep(45.4, 46.4, t);
+      var head = 0, headOn = 0, penA = 0, headG = 0;
+      for (var i = 0; i < MATH_PLAN.length; i++) {
+        var p = MATH_PLAN[i];
+        if (t < p.t0 || t > p.t3) { rev[p.g] = 0; al[p.g] = 0; continue; }
+        if (t < p.t1) {
+          /* the plotter draws the figure outwards from the origin - this is the
+             only moment the pen moves */
+          var u = clamp((t - p.t0) / (p.t1 - p.t0), 0, 1);
+          rev[p.g] = u; al[p.g] = global;
+          head = u; headOn = 1; headG = p.g;
+          /* the pen fades in and out at the ends of the stroke */
+          penA = Math.min(1, Math.min(u, 1 - u) * 8);
+        } else if (t < p.t2) {
+          /* the pen rests at the end of the stroke */
+          rev[p.g] = 1; al[p.g] = global;
+          head = 1; headOn = 0;
+        } else {
+          /* the ink dissolves and the stroke retracts back to the origin */
+          var r = clamp((t - p.t2) / (p.t3 - p.t2), 0, 1);
+          rev[p.g] = 1 - r;
+          al[p.g] = global * (1 - r * r);
+          head = 1; headOn = 0;
+        }
+      }
+      return { rev: rev, al: al, global: global, head: head, headOn: headOn, penA: penA, headG: headG };
+    }
+
+    /* ---------------------------------------------------------- three.js set-up */
+    THREE.ColorManagement.enabled = false;
+    var canvas = document.getElementById("gl");
+    var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: false, alpha: false, powerPreference: "high-performance" });
+    renderer.setPixelRatio(1);
+    renderer.setSize(W, H, false);
+    renderer.outputColorSpace = THREE.LinearSRGBColorSpace;
+    renderer.autoClear = false;
+    var gl = renderer.getContext();
+
+    var bgScene = new THREE.Scene();
+    var bgCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    var postScene = new THREE.Scene();
+    var postCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    var mainScene = new THREE.Scene();
+    var mainCam = new THREE.PerspectiveCamera(46, RES_X / RES_Y, 0.1, 100);
+    mainCam.position.set(0, 0, 8.2);
+
+    var COLD = new THREE.Color(0x04060c), WARMC = new THREE.Color(0x0a0409), FAULTC = new THREE.Color(0x140304);
+    var CYAN = new THREE.Color(0x63e6ff), MAGENTA = new THREE.Color(0xff2e88), RED = new THREE.Color(0xff2b2b);
+
+    /* --- background quad */
+    var bgUniforms = {
+      uRes: { value: new THREE.Vector2(W, H) },
+      uTime: { value: 0 }, uLow: { value: 0 }, uMid: { value: 0 }, uHigh: { value: 0 },
+      uEnergy: { value: 0 }, uWarm: { value: 0 }, uFault: { value: 0 }, uGrid: { value: 1 },
+      uRectify: { value: 0 }, uBeat: { value: 0 }, uDensity: { value: 0.5 }, uCollapse: { value: 0 },
+      uReconfig: { value: 0 }, uShutter: { value: 0 }, uErase: { value: 0 }, uEmpty: { value: 0 },
+      uCage: { value: 0 }, uSecFlash: { value: 0 }, uBar: { value: 0 }, uSweep: { value: 0 },
+      uReticle: { value: 0 }, uHalt: { value: 0 }, uHaltPoint: { value: 0 },
+      uCold: { value: COLD }, uWarmCol: { value: WARMC }, uFaultCol: { value: FAULTC }
+    };
+    bgScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      uniforms: bgUniforms, vertexShader: BG_VERT, fragmentShader: BG_FRAG, depthTest: false, depthWrite: false
+    })));
+
+    /* --- particles */
+    var NPART = 3000;
+    var pGeo = new THREE.BufferGeometry();
+    var pSeed = new Float32Array(NPART * 3), pBand = new Float32Array(NPART), pSize = new Float32Array(NPART);
+    var rnd = mulberry32(20240711);
+    for (var i = 0; i < NPART; i++) {
+      pSeed[i * 3] = rnd() * 2 - 1;
+      pSeed[i * 3 + 1] = rnd() * 2 - 1;
+      pSeed[i * 3 + 2] = rnd();
+      var b = Math.min(15, Math.floor(Math.pow(rnd(), 1.5) * 16));
+      pBand[i] = b;
+      pSize[i] = 1.1 + rnd() * 3.4;
+    }
+    pGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(NPART * 3), 3));
+    pGeo.setAttribute("aSeed", new THREE.BufferAttribute(pSeed, 3));
+    pGeo.setAttribute("aBand", new THREE.BufferAttribute(pBand, 1));
+    pGeo.setAttribute("aSize", new THREE.BufferAttribute(pSize, 1));
+    pGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 12);
+    var ptUniforms = {
+      uTime: { value: 0 }, uLow: { value: 0 }, uMid: { value: 0 }, uHigh: { value: 0 },
+      uBeat: { value: 0 }, uDensity: { value: 0.5 }, uFault: { value: 0 }, uCollapse: { value: 0 },
+      uScale: { value: H * 0.5 }, uSpread: { value: 1 }, uWarm: { value: 0 }, uOpacity: { value: 1 },
+      uErase: { value: 0 }, uEmpty: { value: 0 }, uCage: { value: 0 }, uHalt: { value: 0 },
+      uBand: { value: new Float32Array(16) }
+    };
+    var points = new THREE.Points(pGeo, new THREE.ShaderMaterial({
+      uniforms: ptUniforms, vertexShader: PT_VERT, fragmentShader: PT_FRAG,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+    }));
+    mainScene.add(points);
+
+    /* --- the core */
+    var coreUniforms = {
+      uTime: { value: 0 }, uEgg: { value: 0 }, uBlob: { value: 0 }, uSquash: { value: 0 },
+      uBeat: { value: 0 }, uShatter: { value: 0 }, uFlip: { value: 0 }, uInv: { value: 0 },
+      uScale: { value: 1 }, uAlpha: { value: 1 }, uWarm: { value: 0 }, uFault: { value: 0 }, uErode: { value: 0 },
+      uColA: { value: new THREE.Color(0x0a2a44) }, uColB: { value: CYAN }
+    };
+    var coreIco = new THREE.IcosahedronGeometry(1, 2);
+    var coreWire = new THREE.LineSegments(new THREE.WireframeGeometry(coreIco), new THREE.ShaderMaterial({
+      uniforms: coreUniforms, vertexShader: CORE_VERT, fragmentShader: CORE_FRAG,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+    }));
+    mainScene.add(coreWire);
+    var coreShell = new THREE.Mesh(coreIco, new THREE.ShaderMaterial({
+      uniforms: coreUniforms, vertexShader: CORE_VERT, fragmentShader: CORE_FRAG,
+      transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending
+    }));
+    mainScene.add(coreShell);
+
+    /* --- shockwave rings on downbeats */
+    var ringGeo = new THREE.BufferGeometry();
+    (function () {
+      var N = 96, pts = [];
+      for (var k = 0; k <= N; k++) { var a = (k / N) * Math.PI * 2; pts.push(Math.cos(a), Math.sin(a), 0); }
+      ringGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(pts), 3));
+    })();
+    var ringUniforms = {
+      uTime: { value: 0 }, uAge: { value: 9 }, uAlpha: { value: 1 },
+      uCol: { value: CYAN }, uWarm: { value: 0 }, uFault: { value: 0 }
+    };
+    var RINGS = 6, ringMeshes = [];
+    for (var ri = 0; ri < RINGS; ri++) {
+      var u = {
+        uTime: { value: 0 }, uAge: { value: 9 }, uAlpha: { value: 1 },
+        uCol: { value: CYAN }, uWarm: { value: 0 }, uFault: { value: 0 }
+      };
+      var m = new THREE.Line(ringGeo, new THREE.ShaderMaterial({
+        uniforms: u,
+        vertexShader: "void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+        fragmentShader: "uniform vec3 uCol; uniform float uAlpha; uniform float uWarm; void main(){ gl_FragColor = vec4(mix(uCol, vec3(1.0,0.3,0.6), uWarm), uAlpha); }",
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+      }));
+      mainScene.add(m);
+      ringMeshes.push({ mesh: m, u: u });
+    }
+
+    /* --- maths notation geometry ------------------------------------------- */
+    var mathPos = [], mathOrd = [], mathGrp = [];
+    var ptPos = [], ptOrd = [], ptGrp = [];
+    /* where the pen actually is on each figure - the plotter guide follows this,
+       never a stand-in curve */
+    var penPaths = [[], [], [], [], [], [], [], []];
+    function addSeg(g, o0, o1, x0, y0, x1, y1, z) {
+      var z0 = z || 0;
+      mathPos.push(x0, y0, z0, x1, y1, z0);
+      mathOrd.push(o0, o1); mathGrp.push(g, g);
+    }
+    function addPoly(g, pts, z) {
+      var z0 = z || 0;
+      for (var k = 0; k + 1 < pts.length; k++) {
+        addSeg(g, k / (pts.length - 1), (k + 1) / (pts.length - 1), pts[k][0], pts[k][1], pts[k + 1][0], pts[k + 1][1], z0);
+      }
+    }
+    (function buildMath() {
+      /* g0 : a set of points igniting out of one */
+      var N = 5, s = 0.42, rmax = 0;
+      var cells = [];
+      for (var ix = 0; ix < N; ix++) for (var iy = 0; iy < N; iy++) for (var iz = 0; iz < N; iz++) {
+        var p = [(ix - (N - 1) / 2) * s, (iy - (N - 1) / 2) * s, (iz - (N - 1) / 2) * s];
+        cells.push(p); rmax = Math.max(rmax, Math.sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]));
+      }
+      for (var c = 0; c < cells.length; c++) {
+        var o = Math.sqrt(cells[c][0] * cells[c][0] + cells[c][1] * cells[c][1] + cells[c][2] * cells[c][2]) / rmax;
+        ptPos.push(cells[c][0], cells[c][1], cells[c][2]);
+        ptOrd.push(o); ptGrp.push(0);
+        penPaths[0].push([cells[c][0], cells[c][1]]);
+      }
+      /* g1 : the axes (the dimension) */
+      addSeg(1, 0, 1, -2.3, -1.62, 2.3, -1.62);
+      penPaths[1] = [];
+      for (var kx = 0; kx <= 40; kx++) penPaths[1].push([-2.3 + (kx / 40) * 4.6, -1.62]);
+      addSeg(1, 0, 1, -2.3, -1.62, -2.3, 1.72);
+      addSeg(1, 0, 1, -2.3, -1.62, -0.35, 1.0);
+      for (var k2 = -4; k2 <= 4; k2++) {
+        addSeg(1, 0.5, 0.5, k2 * 0.48, -1.62, k2 * 0.48, -1.48, 0);
+        addSeg(1, 0.5, 0.5, -2.3, k2 * 0.36 - 0.36, -2.16, k2 * 0.36 - 0.36, 0);
+      }
+      /* g2 : a circle */
+      var R = 1.02, cy = 0.34, circ = [];
+      for (var a2 = 0; a2 <= 72; a2++) {
+        var ang = (a2 / 72) * Math.PI * 2;
+        circ.push([Math.cos(ang) * R, cy + Math.sin(ang) * R]);
+      }
+      addPoly(2, circ);
+      penPaths[2] = circ;
+      /* g3 : the circumference, unrolled into a straight line */
+      var L = 2 * Math.PI * R, straight = [];
+      for (var a3 = 0; a3 <= 72; a3++) straight.push([-L / 2 + (a3 / 72) * L, -1.42]);
+      addPoly(3, straight);
+      penPaths[3] = straight;
+      for (var k3 = 0; k3 <= 12; k3++) {
+        var xx = -L / 2 + (k3 / 12) * L;
+        addSeg(3, 0.3, 0.3, xx, -1.52, xx, -1.32, 0);
+      }
+      /* g4 : a sine wave */
+      var sine = [];
+      for (var a4 = 0; a4 <= 140; a4++) {
+        var x4 = -3.3 + (a4 / 140) * 6.6;
+        sine.push([x4, 0.34 + 0.66 * Math.sin(x4 * 1.75)]);
+      }
+      addPoly(4, sine);
+      penPaths[4] = sine;
+      /* g5 : the tangents */
+      for (var ti = 0; ti < 20; ti++) {
+        var xt = -3.1 + (ti / 19) * 6.2;
+        var yt = 0.34 + 0.66 * Math.sin(xt * 1.75);
+        var dydx = 0.66 * 1.75 * Math.cos(xt * 1.75);
+        var len = 0.34, il = 1 / Math.sqrt(1 + dydx * dydx);
+        addSeg(5, ti / 20, ti / 20, xt - len * il, yt - len * dydx * il, xt + len * il, yt + len * dydx * il, 0);
+        penPaths[5].push([xt, yt]);
+      }
+      /* g6 : approaching infinity (hyperbola) */
+      var hyp = [];
+      for (var a6 = 0; a6 <= 120; a6++) {
+        var x6 = 0.42 + (a6 / 120) * 3.0;
+        hyp.push([x6, 0.5 + 0.92 / (x6 + 0.05)]);
+      }
+      addPoly(6, hyp);
+      penPaths[6] = hyp;
+      /* g7 : the limit (asymptote + the wall it never reaches) */
+      for (var k7 = 0; k7 < 30; k7++) {
+        var xa = -3.4 + (k7 / 30) * 7.2;
+        addSeg(7, k7 / 30, (k7 + 1) / 30, xa, 0.5, xa + 0.24, 0.5, 0);
+      }
+      for (var k8 = 0; k8 < 16; k8++) {
+        var xv = 0.37;
+        var yv = -1.4 + (k8 / 16) * 3.4;
+        addSeg(7, k8 / 16, (k8 + 1) / 16, xv, yv, xv, yv + 0.21, 0);
+      }
+      addSeg(7, 0.05, 0.05, 0.37, 1.95, 0.37, 2.12, 0);
+      addSeg(7, 0.05, 0.05, 0.10, 1.95, 0.64, 1.95, 0);
+      addSeg(7, 0.05, 0.05, 0.10, 2.12, 0.64, 2.12, 0);
+      for (var k9 = 0; k9 < 30; k9++) penPaths[7].push([-3.4 + (k9 / 30) * 7.2, 0.5]);
+      for (var k10 = 0; k10 < 16; k10++) penPaths[7].push([0.37, -1.4 + (k10 / 16) * 3.4]);
+    })();
+
+    var mathGeo = new THREE.BufferGeometry();
+    mathGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(mathPos), 3));
+    mathGeo.setAttribute("aOrder", new THREE.BufferAttribute(new Float32Array(mathOrd), 1));
+    mathGeo.setAttribute("aGroup", new THREE.BufferAttribute(new Float32Array(mathGrp), 1));
+    var mathPtGeo = new THREE.BufferGeometry();
+    mathPtGeo.setAttribute("position", new THREE.BufferAttribute(new Float32Array(ptPos), 3));
+    mathPtGeo.setAttribute("aOrder", new THREE.BufferAttribute(new Float32Array(ptOrd), 1));
+    mathPtGeo.setAttribute("aGroup", new THREE.BufferAttribute(new Float32Array(ptGrp), 1));
+    var mathUniforms = {
+      uReveal: { value: new Float32Array(8) }, uAlpha: { value: new Float32Array(8) },
+      uTime: { value: 0 }, uCol: { value: CYAN }, uHot: { value: 0 }, uScale: { value: H * 0.5 }, uPlot: { value: 0 }
+    };
+    var mathLines = new THREE.LineSegments(mathGeo, new THREE.ShaderMaterial({
+      uniforms: mathUniforms, vertexShader: MATH_VERT, fragmentShader: MATH_FRAG,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+    }));
+    var mathPts = new THREE.Points(mathPtGeo, new THREE.ShaderMaterial({
+      uniforms: mathUniforms, vertexShader: MATH_PT_VERT, fragmentShader: MATH_PT_FRAG,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+    }));
+    mainScene.add(mathLines); mainScene.add(mathPts);
+
+    /* --- post pass */
+    var rt = new THREE.WebGLRenderTarget(W, H, {
+      minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.UnsignedByteType, depthBuffer: true
+    });
+    var postUniforms = {
+      tDiffuse: { value: rt.texture },
+      uRes: { value: new THREE.Vector2(W, H) },
+      uTime: { value: 0 }, uAberr: { value: 0 }, uBloom: { value: 0 }, uGrain: { value: 0.035 },
+      uScan: { value: 0.35 }, uFault: { value: 0 }, uCollapse: { value: 0 }, uVig: { value: 1.25 }, uFlash: { value: 0 }, uPulse: { value: 0 }
+    };
+    postScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({
+      uniforms: postUniforms, vertexShader: POST_VERT, fragmentShader: POST_FRAG, depthTest: false, depthWrite: false
+    })));
+
+    /* ------------------------------------------------------------- per frame */
+    var specData = window.__HF_SPECTRUM;
+    var SPEC_FPS = specData.fps || 60;
+    var nSpec = Math.max(1, Math.floor(specData.bands.length / NB));
+
+    function beatIndexAt(t) {
+      var lo = 0, hi = BEATS.length - 1, r = 0;
+      while (lo <= hi) { var m = (lo + hi) >> 1; if (BEATS[m] <= t) { r = m; lo = m + 1; } else hi = m - 1; }
+      return r;
+    }
+    function downbeatCountAt(t) {
+      var c = 0;
+      for (var i = 0; i < DOWN.length; i++) { if (DOWN[i] <= t) c++; else break; }
+      return c;
+    }
+    function bandAt(t, b) {
+      var i = clamp(Math.round(t * SPEC_FPS), 0, nSpec - 1);
+      return specData.bands[i * NB + b];
+    }
+
+    function renderAt(t) {
+      t = clamp(t, 0, DURATION);
+
+      /* ---- measured energy ------------------------------------------------ */
+      var ei = clamp(Math.round(t * EFPS), 0, CV.drama.length - 1);
+      var low = CV.low[ei], mid = CV.mid[ei], high = CV.high[ei], voc = CV.voc[ei], drama = CV.drama[ei];
+
+      /* ---- beat phase ----------------------------------------------------- */
+      var bi = beatIndexAt(t);
+      var bPhase = clamp((t - BEATS[bi]) / BEAT_IV, 0, 1);
+      var beatPulse = Math.pow(1 - bPhase, 3.2);
+      var dbc = downbeatCountAt(t);
+      /* the metronome halts with the last "Execution": from here on the beat
+         machinery is frozen - no pulse, no sweep, no new rings */
+      var stopFade = 1 - smoothstep(STOP_T, STOP_T + 0.35, t);
+      beatPulse *= stopFade;
+      var dbcEff = t < STOP_T ? dbc : dbcStop;
+      var lastDown = DOWN[dbcEff - 1] || 0;
+      var dPhase = clamp((t - lastDown) / (BEAT_IV * 4), 0, 1);
+      var dbPulse = Math.pow(1 - dPhase, 2.4) * stopFade;
+
+      /* ---- director parameters ------------------------------------------- */
+      var warm = keyLerp(WARM_KEYS, t);
+      var intensity = keyLerp(INT_KEYS, t);
+      var rectify = keyLerp(RECT_KEYS, t);
+      var fault = faultAt(t);
+      var collapse = collapseAt(t);
+      var body = bodyMorph(t);
+      var flash = 0;
+      if (t >= 205.0 && t < 205.18) flash = (205.18 - t) / 0.18 * 0.40;
+      if (t >= 129.0 && t < 129.08) flash = Math.max(flash, (129.08 - t) / 0.08 * 0.15);
+      /* the last light: everything collapses into one point and goes out */
+      if (t >= FLASH_BEAT && t < FLASH_BEAT + 0.35) flash = Math.max(flash, (FLASH_BEAT + 0.35 - t) / 0.35 * 0.34);
+
+      /* the core steps aside for the maths verse */
+      var mathPhase = mathState(t);
+      var coreAlpha = (1 - mathPhase.global) * (1 - collapse * 0.9);
+
+      /* --- bar phase: one sweep of the lattice per 4/4 bar ------------------ */
+      var barPhase = t < STOP_T ? ((bi % 4) + bPhase) / 4.0 : barPhaseStop;
+
+      /* --- every fourth downbeat the simulation reconfigures itself ------- */
+      var reconfig = 0;
+      for (var q = 0; q < 4 && t < STOP_T; q++) {
+        var di = dbc - 1 - q;
+        if (di < 0) break;
+        if (di % 4 !== 0) continue;
+        var ag = t - DOWN[di];
+        if (ag >= 0 && ag < 1.1) reconfig = Math.max(reconfig, Math.pow(1 - ag / 1.1, 2.2));
+      }
+
+      /* --- a flash marks every section boundary ---------------------------- */
+      var secFlash = 0;
+      for (var sx = 0; sx < SECTIONS.length; sx++) {
+        var ag2 = t - SECTIONS[sx][1];
+        if (ag2 >= 0 && ag2 < 0.55) secFlash = Math.max(secFlash, Math.pow(1 - ag2 / 0.55, 3) * 0.20);
+      }
+
+      /* --- the aperture closes when the simulation blinds itself (0:49) ---- */
+      var shutter = 0;
+      if (t >= 49.0 && t < 53.6) {
+        if (t < 49.6) shutter = (t - 49.0) / 0.6;
+        else if (t < 52.4) shutter = 1;
+        else shutter = 1 - (t - 52.4) / 1.2;
+      }
+
+      /* --- the world empties while the user leaves (1:50 - 1:58) ----------- */
+      var empty = clamp((t - 110.0) / 7.5, 0, 1) * (1 - clamp((t - 117.5) / 1.5, 0, 1));
+
+      /* --- fragments are deallocated (1:59 - 2:13, and the collapse) -------- */
+      var erase = 0;
+      if (t >= 119.0 && t < 134.8) {
+        var er = clamp((t - 120.5) / 11.0, 0, 1) * 0.78;
+        if (t > 130.8) er *= 1 - clamp((t - 130.8) / 3.8, 0, 1);
+        erase = er;
+      }
+      if (t >= 193.0 && t < 207.2) erase = Math.max(erase, clamp((t - 193.0) / 13.0, 0, 1) * 0.78);
+
+      /* --- the cage closes when the narrator is trapped in love (2:57) ------ */
+      var cage = 0;
+      if (t >= 177.0 && t < 191.5) cage = clamp((t - 177.0) / 7.0, 0, 1);
+      if (t >= 191.5 && t < 193.0) cage = 1 - (t - 191.5) / 1.5;
+
+      /* --- the execution erodes the core (2:28 - 2:42) -------------------- */
+      var erode = 0;
+      if (t >= 148.0 && t < 162.0) erode = clamp((t - 148.0) / 13.0, 0, 1);
+
+      /* --- the execution reticle acquires its target (2:09 and 2:14-2:42) -- */
+      var reticle = 0;
+      if (t >= 128.9 && t < 130.4) reticle = clamp((t - 128.9) / 0.25, 0, 1) * (1 - clamp((t - 130.0) / 0.4, 0, 1));
+      if (t >= 133.8 && t < 162.4) reticle = clamp((t - 133.8) / 1.4, 0, 1) * (1 - clamp((t - 161.6) / 0.8, 0, 1));
+
+      /* --- the plotter head travels the maths drawing ---------------------- */
+      var plot = mathPhase.headOn ? mathPhase.head : 0.0;
+      window.__HF_PLOT_HEAD = plot;
+      window.__HF_PLOT_ON = mathPhase.headOn ? 1 : 0;
+      window.__HF_PLOT_A = mathPhase.penA;
+      /* where the pen is on the figure it is drawing - the guide on the paper
+         follows this, so it never sits on a curve that is not being drawn */
+      var pp = penPaths[mathPhase.headG] || [];
+      if (pp.length > 1) {
+        var pidx = clamp(mathPhase.head, 0, 1) * (pp.length - 1);
+        var pi0 = Math.floor(pidx), pi1 = Math.min(pp.length - 1, pi0 + 1), pf = pidx - pi0;
+        window.__HF_PLOT_XY = {
+          x: pp[pi0][0] + (pp[pi1][0] - pp[pi0][0]) * pf,
+          y: pp[pi0][1] + (pp[pi1][1] - pp[pi0][1]) * pf
+        };
+      }
+      /* what is on the sheet right now - used by the verification probe */
+      window.__HF_MATH = { rev: Array.from(mathPhase.rev), al: Array.from(mathPhase.al), head: mathPhase.head, headOn: mathPhase.headOn };
+
+      /* --- the process halts: the world converges into one point of light -- */
+      var halt = smoothstep(STOP_T + 0.45, FLASH_BEAT, t);
+      var haltPoint = 0;
+      if (t >= POINT_BEAT) {
+        haltPoint = t < FLASH_BEAT
+          ? smoothstep(POINT_BEAT, FLASH_BEAT, t)
+          : Math.max(0, 1 - (t - FLASH_BEAT) / 1.60);
+      }
+
+      /* ---- background ----------------------------------------------------- */
+      bgUniforms.uTime.value = t;
+      bgUniforms.uLow.value = low; bgUniforms.uMid.value = mid; bgUniforms.uHigh.value = high;
+      bgUniforms.uEnergy.value = intensity;
+      bgUniforms.uWarm.value = warm;
+      bgUniforms.uFault.value = fault;
+      bgUniforms.uRectify.value = rectify;
+      bgUniforms.uBeat.value = beatPulse;
+      bgUniforms.uDensity.value = 0.25 + 0.75 * intensity;
+      /* the simulation keeps running - faintly - until the beat halts */
+      var gridFloor = (t > 195.0) ? 0.38 * (1 - halt) : 0;
+      bgUniforms.uGrid.value = Math.max(clamp(0.25 + 0.75 * intensity, 0, 1), gridFloor) * (1 - collapse * 0.8);
+      bgUniforms.uCollapse.value = collapse;
+      bgUniforms.uReconfig.value = reconfig;
+      bgUniforms.uShutter.value = shutter;
+      bgUniforms.uErase.value = erase;
+      bgUniforms.uEmpty.value = empty;
+      bgUniforms.uCage.value = cage;
+      bgUniforms.uSecFlash.value = secFlash;
+      bgUniforms.uBar.value = barPhase;
+      bgUniforms.uSweep.value = clamp(0.18 + 0.82 * intensity, 0, 1) * stopFade;
+      bgUniforms.uHalt.value = halt;
+      bgUniforms.uHaltPoint.value = haltPoint;
+      bgUniforms.uReticle.value = reticle;
+      bgUniforms.uCold.value.copy(COLD);
+      bgUniforms.uWarmCol.value.copy(WARMC);
+      bgUniforms.uFaultCol.value.copy(FAULTC);
+
+      /* ---- particles ------------------------------------------------------ */
+      ptUniforms.uTime.value = t;
+      ptUniforms.uLow.value = low; ptUniforms.uMid.value = mid; ptUniforms.uHigh.value = high;
+      ptUniforms.uBeat.value = beatPulse;
+      ptUniforms.uDensity.value = 0.18 + 0.82 * intensity;
+      ptUniforms.uFault.value = fault;
+      ptUniforms.uCollapse.value = collapse;
+      ptUniforms.uWarm.value = warm;
+      ptUniforms.uSpread.value = 1 + 0.5 * (1 - intensity);
+      var ub = ptUniforms.uBand.value;
+      for (var b = 0; b < NB; b++) ub[b] = bandAt(t, b);
+      ptUniforms.uOpacity.value = (1 - mathPhase.global * 0.45) * (0.35 + 0.65 * intensity);
+      ptUniforms.uErase.value = erase;
+      ptUniforms.uEmpty.value = empty;
+      ptUniforms.uCage.value = cage;
+      ptUniforms.uHalt.value = halt;
+
+      /* ---- the core ------------------------------------------------------- */
+      coreUniforms.uTime.value = t;
+      coreUniforms.uEgg.value = body.egg; coreUniforms.uBlob.value = body.blob; coreUniforms.uSquash.value = body.squash;
+      coreUniforms.uBeat.value = Math.max(beatPulse, dbPulse);
+      coreUniforms.uShatter.value = fault;
+      coreUniforms.uFlip.value = t >= 88.0 ? 1 : 0;
+      coreUniforms.uInv.value = t >= 95.0 ? 1 : 0;
+      coreUniforms.uScale.value = (0.78 + 0.30 * intensity) * (1 - 0.55 * mathPhase.global) * (1 - halt);
+      coreUniforms.uAlpha.value = coreAlpha * (0.35 + 0.65 * intensity) * (1 - halt);
+      coreUniforms.uWarm.value = warm; coreUniforms.uFault.value = fault;
+      coreUniforms.uErode.value = erode;
+      coreUniforms.uColA.value.copy(COLD).lerp(WARMC, warm).multiplyScalar(2.2);
+      coreUniforms.uColB.value.copy(CYAN).lerp(MAGENTA, warm).lerp(RED, fault);
+      coreWire.rotation.z = t * 0.12;
+      coreWire.rotation.x = Math.sin(t * 0.23) * 0.28;
+      coreShell.rotation.y = -t * 0.16;
+      coreShell.rotation.x = Math.cos(t * 0.19) * 0.22;
+
+      /* ---- shockwave rings ------------------------------------------------ */
+      for (var ri2 = 0; ri2 < RINGS; ri2++) {
+        var dIndex = dbcEff - 1 - ri2;
+        var age = dIndex >= 0 ? (t - DOWN[dIndex]) : 99;
+        var r = ringMeshes[ri2];
+        r.u.uTime.value = t;
+        r.u.uWarm.value = warm; r.u.uFault.value = fault;
+        if (t > STOP_T) {
+          /* the beat has stopped: the rings collapse inward and go out */
+          var ha = clamp((t - STOP_T) / (POINT_BEAT - STOP_T), 0, 1);
+          var alive = age >= 0 && age < 1.6 ? 1 : 0;
+          var base = 0.6 + Math.min(Math.max(age, 0), 1.6) * 2.9 * (0.6 + 0.8 * intensity);
+          var sc2 = base * (1 - ha * 0.97);
+          r.mesh.scale.set(sc2, sc2, sc2);
+          r.u.uAlpha.value = alive * (1 - ha) * (0.22 + 0.5 * intensity) * (1 - collapse);
+        } else if (age >= 0 && age < 1.6) {
+          var s = 0.6 + age * 2.9 * (0.6 + 0.8 * intensity);
+          r.mesh.scale.set(s, s, s);
+          r.u.uAlpha.value = (1 - age / 1.6) * (0.22 + 0.5 * intensity) * (1 - collapse);
+        } else {
+          r.u.uAlpha.value = 0;
+        }
+        r.mesh.rotation.z = t * 0.08 * (ri2 % 2 ? 1 : -1);
+      }
+
+      /* ---- maths notation ------------------------------------------------- */
+      mathUniforms.uTime.value = t;
+      mathUniforms.uReveal.value.set(mathPhase.rev);
+      mathUniforms.uAlpha.value.set(mathPhase.al);
+      mathUniforms.uCol.value.copy(CYAN);
+      mathUniforms.uHot.value = 0;
+      mathUniforms.uPlot.value = plot;
+
+      /* ---- post ----------------------------------------------------------- */
+      postUniforms.uTime.value = t;
+      postUniforms.uAberr.value = clamp((intensity - 0.55) * 1.6, 0, 1) + fault * 1.4;
+      postUniforms.uBloom.value = clamp((intensity - 0.6) * 2.2, 0, 1) * (0.6 + 0.6 * low);
+      postUniforms.uGrain.value = 0.030 + 0.02 * (1 - intensity);
+      postUniforms.uScan.value = 0.30 + 0.25 * (1 - intensity);
+      postUniforms.uFault.value = fault;
+      postUniforms.uCollapse.value = collapse;
+      postUniforms.uFlash.value = flash;
+      /* the trapped-love peak: a ring of light leaves the core on every downbeat */
+      postUniforms.uPulse.value = dbPulse * ((t > 162.0 && t < 192.0) ? clamp((intensity - 0.45) * 2.4, 0, 1) : 0);
+
+      /* ---- draw ----------------------------------------------------------- */
+      renderer.setRenderTarget(rt);
+      renderer.clear(true, true, true);
+      renderer.render(bgScene, bgCam);
+      renderer.render(mainScene, mainCam);
+      renderer.setRenderTarget(null);
+      renderer.render(postScene, postCam);
+      gl.finish();
+    }
+
+    /* ---- the seek protocol ------------------------------------------------ */
+    window.addEventListener("hf-seek", function (e) {
+      renderAt(e.detail.time);
+    });
+    renderAt(0);
+
+    /* ---- the scene timeline (registered last, as the contract requires) ---- */
+    var tl = gsap.timeline({ paused: true });
+    /* The scene's motion is a pure function of time (renderAt), so the timeline
+       only carries the few things that must be animated by GSAP: the maths
+       layer's fade and the core's hand-off are computed in renderAt instead. */
+    tl.to({}, { duration: DURATION }, 0);
+    window.__timelines["stage"] = tl;
+  })();
+  </script>
+</template>

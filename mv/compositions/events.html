@@ -1,0 +1,501 @@
+<template>
+  <style>
+    #root {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      pointer-events: none;
+      font-family: 'Space Mono', monospace;
+    }
+    .ev { position: absolute; }
+    .ev--L { left: 96px; top: 250px; }
+    .ev--R { right: 96px; top: 360px; }
+    .ev--C { left: 0; right: 0; top: 676px; text-align: center; }
+
+    .ev__k { display: block; font-size: 28px; letter-spacing: 0.1em; color: #4f9fbe; }
+    .ev__v { display: block; margin-top: 2px; font-size: 34px; letter-spacing: 0.03em; color: #e2f6ff;
+             text-shadow: 0 0 24px rgba(80, 190, 255, 0.35); }
+    .ev__m { display: block; margin-top: 4px; font-size: 28px; letter-spacing: 0.05em; color: #7fd4f0; }
+    .ev__num { color: #ffffff; }
+
+    .ev__bar { display: block; margin-top: 10px; width: 320px; height: 8px;
+               background: rgba(120, 210, 255, 0.18); }
+    .ev__bar i { display: block; width: 100%; height: 100%;
+                 background: linear-gradient(90deg, #63e6ff, #ffffff);
+                 transform-origin: left center; transform: scaleX(0);
+                 box-shadow: 0 0 14px rgba(120, 220, 255, 0.7); }
+    .ev__wave { display: flex; align-items: flex-end; gap: 3px; height: 40px; margin-top: 10px; }
+    .ev__wave i { display: block; width: 7px; height: 40px; background: #63e6ff;
+                  transform-origin: bottom center; transform: scaleY(0.05); }
+
+    /* --- big kinetic moments ------------------------------------------- */
+    .ev__big {
+      display: inline-block;
+      font-family: Inter, sans-serif;
+      font-weight: 900;
+      font-size: 84px;
+      letter-spacing: -0.01em;
+      color: #ffd2e4;
+      text-shadow: 0 0 46px rgba(255, 60, 140, 0.55), 0 0 110px rgba(255, 60, 140, 0.25);
+    }
+    .ev--C.ev--bigstamp { top: 268px; }
+    /* the counting row lives on its own line in the middle of the frame; the
+       word sung with each number is written underneath it by the caption layer */
+    .ev--C.ev--bigcount { top: 340px; }
+    .ev--C.ev--xl .ev__big { font-size: 132px; }
+    .ev__slot { position: absolute; top: 0; width: 240px; text-align: center; }
+    .ev__bignum {
+      display: block;
+      font-family: Inter, sans-serif;
+      font-weight: 900;
+      font-size: 112px;
+      line-height: 1;
+      color: #fff0f4;
+      text-shadow: 0 0 60px rgba(255, 70, 90, 0.8), 0 0 150px rgba(255, 60, 140, 0.45);
+    }
+    .ev__bigsub {
+      display: block; margin-top: 8px; font-size: 34px; letter-spacing: 0.26em;
+      color: #ff9db0; text-shadow: 0 0 26px rgba(255, 90, 130, 0.6);
+    }
+
+    /* --- the plot sheet behind the maths verse --------------------------- */
+    #plotsheet { position: absolute; inset: 0; }
+    .ps__paper {
+      position: absolute; inset: 0;
+      background-image:
+        linear-gradient(rgba(99,230,255,0.34) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(99,230,255,0.34) 1px, transparent 1px),
+        linear-gradient(rgba(99,230,255,0.13) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(99,230,255,0.13) 1px, transparent 1px);
+      background-size: 120px 120px, 120px 120px, 24px 24px, 24px 24px;
+    }
+    .ps__rx { position: absolute; left: 0; right: 0; bottom: 0; height: 34px;
+      border-top: 1px solid rgba(99,230,255,0.55);
+      background-image: repeating-linear-gradient(90deg, rgba(99,230,255,0.55) 0 2px, transparent 1px 24px); }
+    .ps__ry { position: absolute; top: 0; bottom: 0; left: 0; width: 34px;
+      border-right: 1px solid rgba(99,230,255,0.55);
+      background-image: repeating-linear-gradient(0deg, rgba(99,230,255,0.55) 0 2px, transparent 1px 24px); }
+    .ps__coord { position: absolute; right: 96px; bottom: 64px; display: flex; gap: 28px;
+      font-size: 28px; letter-spacing: 0.08em; color: #5fb9d8; }
+    /* the travelling plotter crosshair */
+    .ps__gx { position: absolute; top: 0; bottom: 0; width: 1px;
+      background: linear-gradient(180deg, rgba(99,230,255,0) 0%, rgba(99,230,255,0.55) 22%, rgba(99,230,255,0.55) 78%, rgba(99,230,255,0) 100%); }
+    .ps__gy { position: absolute; left: 0; right: 0; height: 1px;
+      background: linear-gradient(90deg, rgba(99,230,255,0) 0%, rgba(99,230,255,0.55) 22%, rgba(99,230,255,0.55) 78%, rgba(99,230,255,0) 100%); }
+    .ps__dot { position: absolute; width: 16px; height: 16px; margin: -8px 0 0 -8px;
+      border: 2px solid #ffffff; border-radius: 50%;
+      box-shadow: 0 0 18px rgba(120, 230, 255, 0.9); }
+
+    /* --- the memory map: fragments written, then deleted ------------------ */
+    #memmap { position: absolute; left: 470px; top: 520px; width: 936px; height: 340px; }
+    .mm__cell { position: absolute; width: 44px; height: 26px;
+      background: rgba(99,230,255,0.22); border: 1px solid rgba(99,230,255,0.30); opacity: 0; }
+  </style>
+
+  <div id="root" data-composition-id="events" data-width="1920" data-height="1080">
+
+    <!-- the plot sheet: graph paper for the maths verse -->
+    <div id="plotsheet" class="clip" data-start="28.8" data-duration="17.6" data-track-index="1" data-layout-ignore>
+      <span class="ps__paper"></span>
+      <span class="ps__rx"></span>
+      <span class="ps__ry"></span>
+      <span class="ps__gx" id="psGx"></span>
+      <span class="ps__gy" id="psGy"></span>
+      <span class="ps__dot" id="psDot"></span>
+      <span class="ps__coord"><span id="psX">X -3.300</span><span id="psY">Y 0.000</span></span>
+    </div>
+
+    <!-- the memory map: the pointless fragments are written, then erased -->
+    <div id="memmap" class="clip" data-start="119.0" data-duration="13.9" data-track-index="1" data-layout-ignore>
+        <span class="mm__cell" style="left:0px;top:0px"></span>
+        <span class="mm__cell" style="left:52px;top:0px"></span>
+        <span class="mm__cell" style="left:104px;top:0px"></span>
+        <span class="mm__cell" style="left:156px;top:0px"></span>
+        <span class="mm__cell" style="left:208px;top:0px"></span>
+        <span class="mm__cell" style="left:260px;top:0px"></span>
+        <span class="mm__cell" style="left:312px;top:0px"></span>
+        <span class="mm__cell" style="left:364px;top:0px"></span>
+        <span class="mm__cell" style="left:416px;top:0px"></span>
+        <span class="mm__cell" style="left:468px;top:0px"></span>
+        <span class="mm__cell" style="left:520px;top:0px"></span>
+        <span class="mm__cell" style="left:572px;top:0px"></span>
+        <span class="mm__cell" style="left:624px;top:0px"></span>
+        <span class="mm__cell" style="left:676px;top:0px"></span>
+        <span class="mm__cell" style="left:728px;top:0px"></span>
+        <span class="mm__cell" style="left:780px;top:0px"></span>
+        <span class="mm__cell" style="left:832px;top:0px"></span>
+        <span class="mm__cell" style="left:884px;top:0px"></span>
+        <span class="mm__cell" style="left:0px;top:34px"></span>
+        <span class="mm__cell" style="left:52px;top:34px"></span>
+        <span class="mm__cell" style="left:104px;top:34px"></span>
+        <span class="mm__cell" style="left:156px;top:34px"></span>
+        <span class="mm__cell" style="left:208px;top:34px"></span>
+        <span class="mm__cell" style="left:260px;top:34px"></span>
+        <span class="mm__cell" style="left:312px;top:34px"></span>
+        <span class="mm__cell" style="left:364px;top:34px"></span>
+        <span class="mm__cell" style="left:416px;top:34px"></span>
+        <span class="mm__cell" style="left:468px;top:34px"></span>
+        <span class="mm__cell" style="left:520px;top:34px"></span>
+        <span class="mm__cell" style="left:572px;top:34px"></span>
+        <span class="mm__cell" style="left:624px;top:34px"></span>
+        <span class="mm__cell" style="left:676px;top:34px"></span>
+        <span class="mm__cell" style="left:728px;top:34px"></span>
+        <span class="mm__cell" style="left:780px;top:34px"></span>
+        <span class="mm__cell" style="left:832px;top:34px"></span>
+        <span class="mm__cell" style="left:884px;top:34px"></span>
+        <span class="mm__cell" style="left:0px;top:68px"></span>
+        <span class="mm__cell" style="left:52px;top:68px"></span>
+        <span class="mm__cell" style="left:104px;top:68px"></span>
+        <span class="mm__cell" style="left:156px;top:68px"></span>
+        <span class="mm__cell" style="left:208px;top:68px"></span>
+        <span class="mm__cell" style="left:260px;top:68px"></span>
+        <span class="mm__cell" style="left:312px;top:68px"></span>
+        <span class="mm__cell" style="left:364px;top:68px"></span>
+        <span class="mm__cell" style="left:416px;top:68px"></span>
+        <span class="mm__cell" style="left:468px;top:68px"></span>
+        <span class="mm__cell" style="left:520px;top:68px"></span>
+        <span class="mm__cell" style="left:572px;top:68px"></span>
+        <span class="mm__cell" style="left:624px;top:68px"></span>
+        <span class="mm__cell" style="left:676px;top:68px"></span>
+        <span class="mm__cell" style="left:728px;top:68px"></span>
+        <span class="mm__cell" style="left:780px;top:68px"></span>
+        <span class="mm__cell" style="left:832px;top:68px"></span>
+        <span class="mm__cell" style="left:884px;top:68px"></span>
+        <span class="mm__cell" style="left:0px;top:102px"></span>
+        <span class="mm__cell" style="left:52px;top:102px"></span>
+        <span class="mm__cell" style="left:104px;top:102px"></span>
+        <span class="mm__cell" style="left:156px;top:102px"></span>
+        <span class="mm__cell" style="left:208px;top:102px"></span>
+        <span class="mm__cell" style="left:260px;top:102px"></span>
+        <span class="mm__cell" style="left:312px;top:102px"></span>
+        <span class="mm__cell" style="left:364px;top:102px"></span>
+        <span class="mm__cell" style="left:416px;top:102px"></span>
+        <span class="mm__cell" style="left:468px;top:102px"></span>
+        <span class="mm__cell" style="left:520px;top:102px"></span>
+        <span class="mm__cell" style="left:572px;top:102px"></span>
+        <span class="mm__cell" style="left:624px;top:102px"></span>
+        <span class="mm__cell" style="left:676px;top:102px"></span>
+        <span class="mm__cell" style="left:728px;top:102px"></span>
+        <span class="mm__cell" style="left:780px;top:102px"></span>
+        <span class="mm__cell" style="left:832px;top:102px"></span>
+        <span class="mm__cell" style="left:884px;top:102px"></span>
+        <span class="mm__cell" style="left:0px;top:136px"></span>
+        <span class="mm__cell" style="left:52px;top:136px"></span>
+        <span class="mm__cell" style="left:104px;top:136px"></span>
+        <span class="mm__cell" style="left:156px;top:136px"></span>
+        <span class="mm__cell" style="left:208px;top:136px"></span>
+        <span class="mm__cell" style="left:260px;top:136px"></span>
+        <span class="mm__cell" style="left:312px;top:136px"></span>
+        <span class="mm__cell" style="left:364px;top:136px"></span>
+        <span class="mm__cell" style="left:416px;top:136px"></span>
+        <span class="mm__cell" style="left:468px;top:136px"></span>
+        <span class="mm__cell" style="left:520px;top:136px"></span>
+        <span class="mm__cell" style="left:572px;top:136px"></span>
+        <span class="mm__cell" style="left:624px;top:136px"></span>
+        <span class="mm__cell" style="left:676px;top:136px"></span>
+        <span class="mm__cell" style="left:728px;top:136px"></span>
+        <span class="mm__cell" style="left:780px;top:136px"></span>
+        <span class="mm__cell" style="left:832px;top:136px"></span>
+        <span class="mm__cell" style="left:884px;top:136px"></span>
+        <span class="mm__cell" style="left:0px;top:170px"></span>
+        <span class="mm__cell" style="left:52px;top:170px"></span>
+        <span class="mm__cell" style="left:104px;top:170px"></span>
+        <span class="mm__cell" style="left:156px;top:170px"></span>
+        <span class="mm__cell" style="left:208px;top:170px"></span>
+        <span class="mm__cell" style="left:260px;top:170px"></span>
+        <span class="mm__cell" style="left:312px;top:170px"></span>
+        <span class="mm__cell" style="left:364px;top:170px"></span>
+        <span class="mm__cell" style="left:416px;top:170px"></span>
+        <span class="mm__cell" style="left:468px;top:170px"></span>
+        <span class="mm__cell" style="left:520px;top:170px"></span>
+        <span class="mm__cell" style="left:572px;top:170px"></span>
+        <span class="mm__cell" style="left:624px;top:170px"></span>
+        <span class="mm__cell" style="left:676px;top:170px"></span>
+        <span class="mm__cell" style="left:728px;top:170px"></span>
+        <span class="mm__cell" style="left:780px;top:170px"></span>
+        <span class="mm__cell" style="left:832px;top:170px"></span>
+        <span class="mm__cell" style="left:884px;top:170px"></span>
+        <span class="mm__cell" style="left:0px;top:204px"></span>
+        <span class="mm__cell" style="left:52px;top:204px"></span>
+        <span class="mm__cell" style="left:104px;top:204px"></span>
+        <span class="mm__cell" style="left:156px;top:204px"></span>
+        <span class="mm__cell" style="left:208px;top:204px"></span>
+        <span class="mm__cell" style="left:260px;top:204px"></span>
+        <span class="mm__cell" style="left:312px;top:204px"></span>
+        <span class="mm__cell" style="left:364px;top:204px"></span>
+        <span class="mm__cell" style="left:416px;top:204px"></span>
+        <span class="mm__cell" style="left:468px;top:204px"></span>
+        <span class="mm__cell" style="left:520px;top:204px"></span>
+        <span class="mm__cell" style="left:572px;top:204px"></span>
+        <span class="mm__cell" style="left:624px;top:204px"></span>
+        <span class="mm__cell" style="left:676px;top:204px"></span>
+        <span class="mm__cell" style="left:728px;top:204px"></span>
+        <span class="mm__cell" style="left:780px;top:204px"></span>
+        <span class="mm__cell" style="left:832px;top:204px"></span>
+        <span class="mm__cell" style="left:884px;top:204px"></span>
+        <span class="mm__cell" style="left:0px;top:238px"></span>
+        <span class="mm__cell" style="left:52px;top:238px"></span>
+        <span class="mm__cell" style="left:104px;top:238px"></span>
+        <span class="mm__cell" style="left:156px;top:238px"></span>
+        <span class="mm__cell" style="left:208px;top:238px"></span>
+        <span class="mm__cell" style="left:260px;top:238px"></span>
+        <span class="mm__cell" style="left:312px;top:238px"></span>
+        <span class="mm__cell" style="left:364px;top:238px"></span>
+        <span class="mm__cell" style="left:416px;top:238px"></span>
+        <span class="mm__cell" style="left:468px;top:238px"></span>
+        <span class="mm__cell" style="left:520px;top:238px"></span>
+        <span class="mm__cell" style="left:572px;top:238px"></span>
+        <span class="mm__cell" style="left:624px;top:238px"></span>
+        <span class="mm__cell" style="left:676px;top:238px"></span>
+        <span class="mm__cell" style="left:728px;top:238px"></span>
+        <span class="mm__cell" style="left:780px;top:238px"></span>
+        <span class="mm__cell" style="left:832px;top:238px"></span>
+        <span class="mm__cell" style="left:884px;top:238px"></span>
+        <span class="mm__cell" style="left:0px;top:272px"></span>
+        <span class="mm__cell" style="left:52px;top:272px"></span>
+        <span class="mm__cell" style="left:104px;top:272px"></span>
+        <span class="mm__cell" style="left:156px;top:272px"></span>
+        <span class="mm__cell" style="left:208px;top:272px"></span>
+        <span class="mm__cell" style="left:260px;top:272px"></span>
+        <span class="mm__cell" style="left:312px;top:272px"></span>
+        <span class="mm__cell" style="left:364px;top:272px"></span>
+        <span class="mm__cell" style="left:416px;top:272px"></span>
+        <span class="mm__cell" style="left:468px;top:272px"></span>
+        <span class="mm__cell" style="left:520px;top:272px"></span>
+        <span class="mm__cell" style="left:572px;top:272px"></span>
+        <span class="mm__cell" style="left:624px;top:272px"></span>
+        <span class="mm__cell" style="left:676px;top:272px"></span>
+        <span class="mm__cell" style="left:728px;top:272px"></span>
+        <span class="mm__cell" style="left:780px;top:272px"></span>
+        <span class="mm__cell" style="left:832px;top:272px"></span>
+        <span class="mm__cell" style="left:884px;top:272px"></span>
+        <span class="mm__cell" style="left:0px;top:306px"></span>
+        <span class="mm__cell" style="left:52px;top:306px"></span>
+        <span class="mm__cell" style="left:104px;top:306px"></span>
+        <span class="mm__cell" style="left:156px;top:306px"></span>
+        <span class="mm__cell" style="left:208px;top:306px"></span>
+        <span class="mm__cell" style="left:260px;top:306px"></span>
+        <span class="mm__cell" style="left:312px;top:306px"></span>
+        <span class="mm__cell" style="left:364px;top:306px"></span>
+        <span class="mm__cell" style="left:416px;top:306px"></span>
+        <span class="mm__cell" style="left:468px;top:306px"></span>
+        <span class="mm__cell" style="left:520px;top:306px"></span>
+        <span class="mm__cell" style="left:572px;top:306px"></span>
+        <span class="mm__cell" style="left:624px;top:306px"></span>
+        <span class="mm__cell" style="left:676px;top:306px"></span>
+        <span class="mm__cell" style="left:728px;top:306px"></span>
+        <span class="mm__cell" style="left:780px;top:306px"></span>
+        <span class="mm__cell" style="left:832px;top:306px"></span>
+        <span class="mm__cell" style="left:884px;top:306px"></span>
+    </div>
+
+      <div class="clip ev ev--L ev--read" id="ev-001" data-start="29.000" data-duration="2.000" data-track-index="0"><span class="ev__k">PLOT 01/08</span><span class="ev__v">SET OF POINTS</span><span class="ev__m">N = 125</span></div>
+      <div class="clip ev ev--L ev--read" id="ev-002" data-start="31.000" data-duration="2.000" data-track-index="0"><span class="ev__k">PLOT 02/08</span><span class="ev__v">DIMENSION</span><span class="ev__m">3 AXES / 4TH DRAWN</span></div>
+      <div class="clip ev ev--L ev--read" id="ev-003" data-start="33.000" data-duration="1.200" data-track-index="0"><span class="ev__k">PLOT 03/08</span><span class="ev__v">CIRCLE</span><span class="ev__m">r = 1.020</span></div>
+      <div class="clip ev ev--R ev--count" id="ev-004" data-start="34.200" data-duration="2.800" data-track-index="0"><span class="ev__k">PLOT 04/08</span><span class="ev__v">CIRCUMFERENCE</span><span class="ev__m">C = <span class="ev__num">0</span></span></div>
+      <div class="clip ev ev--L ev--read" id="ev-005" data-start="37.000" data-duration="1.200" data-track-index="0"><span class="ev__k">PLOT 05/08</span><span class="ev__v">SINE WAVE</span><span class="ev__m">A = 0.660</span></div>
+      <div class="clip ev ev--R ev--bar" id="ev-006" data-start="38.200" data-duration="1.800" data-track-index="0"><span class="ev__k">PLOT 06/08</span><span class="ev__v">TANGENTS</span><span class="ev__m">n = 20</span><span class="ev__bar"><i></i></span></div>
+      <div class="clip ev ev--L ev--count" id="ev-007" data-start="40.000" data-duration="3.800" data-track-index="0"><span class="ev__k">PLOT 07/08</span><span class="ev__v">APPROACHING INFINITY</span><span class="ev__m">x -&gt; <span class="ev__num">1</span></span></div>
+      <div class="clip ev ev--R ev--bar" id="ev-008" data-start="42.000" data-duration="1.800" data-track-index="0"><span class="ev__k">PLOT 08/08</span><span class="ev__v">LIMITATION</span><span class="ev__m">eps = 0.000</span><span class="ev__bar"><i></i></span></div>
+      <div class="clip ev ev--L ev--read" id="ev-009" data-start="44.000" data-duration="1.900" data-track-index="0"><span class="ev__k">CURRENT</span><span class="ev__v">SWITCHING</span><span class="ev__m">AC SELECTED</span></div>
+      <div class="clip ev ev--L ev--bar" id="ev-010" data-start="46.100" data-duration="2.000" data-track-index="0"><span class="ev__k">CURRENT</span><span class="ev__v">AC -&gt; DC</span><span class="ev__m">RECTIFIED</span><span class="ev__bar"><i></i></span></div>
+      <div class="clip ev ev--R ev--bar" id="ev-011" data-start="49.100" data-duration="2.000" data-track-index="0"><span class="ev__k">OPTIC</span><span class="ev__v">BLINDED</span><span class="ev__m">APERTURE 0.00</span><span class="ev__bar"><i></i></span></div>
+      <div class="clip ev ev--L ev--count" id="ev-012" data-start="51.100" data-duration="2.200" data-track-index="0"><span class="ev__k">TIME</span><span class="ev__v">A.D -&gt; B.C</span><span class="ev__m">EPOCH <span class="ev__num">2026</span></span></div>
+      <div class="clip ev ev--R ev--read" id="ev-013" data-start="55.100" data-duration="1.900" data-track-index="0"><span class="ev__k">MERGE</span><span class="ev__v">UNITED</span><span class="ev__m">1 PROCESS</span></div>
+      <div class="clip ev ev--L ev--bar" id="ev-014" data-start="60.100" data-duration="2.100" data-track-index="0"><span class="ev__k">SIMULATION</span><span class="ev__v">LEVEL 05</span><span class="ev__m">STIMULATIONS ON</span><span class="ev__bar"><i></i></span></div>
+      <div class="clip ev ev--R ev--read" id="ev-015" data-start="63.100" data-duration="2.300" data-track-index="0"><span class="ev__k">SATISFACTION</span><span class="ev__v">COMPLETE</span><span class="ev__m">1 USER</span></div>
+      <div class="clip ev ev--L ev--read" id="ev-016" data-start="68.100" data-duration="2.000" data-track-index="0"><span class="ev__k">EXECUTION</span><span class="ev__v">QUEUED</span><span class="ev__m">AWAITING ORDER</span></div>
+      <div class="clip ev ev--R ev--read" id="ev-017" data-start="74.000" data-duration="1.100" data-track-index="0"><span class="ev__k">IDENTITY</span><span class="ev__v">EGGPLANT</span><span class="ev__m">ASSIGNING</span></div>
+      <div class="clip ev ev--L ev--bar" id="ev-018" data-start="75.100" data-duration="1.900" data-track-index="0"><span class="ev__k">IDENTITY</span><span class="ev__v">EGGPLANT</span><span class="ev__m">NUTRIENTS 88%</span><span class="ev__bar"><i></i></span></div>
+      <div class="clip ev ev--R ev--bar" id="ev-019" data-start="77.000" data-duration="2.000" data-track-index="0"><span class="ev__k">IDENTITY</span><span class="ev__v">TOMATO</span><span class="ev__m">ANTIOXIDANTS 71%</span><span class="ev__bar"><i></i></span></div>
+      <div class="clip ev ev--R ev--read" id="ev-020" data-start="81.000" data-duration="2.000" data-track-index="0"><span class="ev__k">IDENTITY</span><span class="ev__v">TABBY CAT</span><span class="ev__m">PURR</span></div>
+      <div class="clip ev ev--L ev--wave" id="ev-021" data-start="83.100" data-duration="1.900" data-track-index="0"><span class="ev__k">IDENTITY</span><span class="ev__v">TABBY CAT</span><span class="ev__m">PURR</span><span class="ev__wave"></span></div>
+      <div class="clip ev ev--R ev--bar" id="ev-022" data-start="85.100" data-duration="2.800" data-track-index="0"><span class="ev__k">IDENTITY</span><span class="ev__v">ONLY GOD</span><span class="ev__m">PROOF 100%</span><span class="ev__bar"><i></i></span></div>
+      <div class="clip ev ev--R ev--bar" id="ev-023" data-start="88.100" data-duration="2.100" data-track-index="0"><span class="ev__k">SWITCH GENDER</span><span class="ev__v">F -&gt; M</span><span class="ev__m">MIRRORED</span><span class="ev__bar"><i></i></span></div>
+      <div class="clip ev ev--L ev--bar" id="ev-024" data-start="95.100" data-duration="2.100" data-track-index="0"><span class="ev__k">SWITCH ROLE</span><span class="ev__v">S -&gt; M</span><span class="ev__m">INVERTED</span><span class="ev__bar"><i></i></span></div>
+      <div class="clip ev ev--R ev--count" id="ev-025" data-start="100.100" data-duration="3.000" data-track-index="0"><span class="ev__k">FRAGMENTS</span><span class="ev__v">ERASING</span><span class="ev__m">FRAGMENTS LEFT <span class="ev__num">4096</span></span></div>
+      <div class="clip ev ev--L ev--count" id="ev-026" data-start="103.000" data-duration="2.200" data-track-index="0"><span class="ev__k">VIBRATION</span><span class="ev__v">SENSING</span><span class="ev__m">f = 0.000 <span class="ev__num">0</span></span></div>
+      <div class="clip ev ev--R ev--read" id="ev-027" data-start="107.000" data-duration="2.400" data-track-index="0"><span class="ev__k">COMPLETION</span><span class="ev__v">REACHED</span><span class="ev__m">1 OF 1</span></div>
+      <div class="clip ev ev--L ev--count" id="ev-028" data-start="110.100" data-duration="8.400" data-track-index="0"><span class="ev__k">ABSENCE</span><span class="ev__v">YOU HAVE LEFT</span><span class="ev__m">USERS <span class="ev__num">1</span></span></div>
+      <div class="clip ev ev--R ev--read" id="ev-029" data-start="116.100" data-duration="2.100" data-track-index="0"><span class="ev__k">STATE</span><span class="ev__v">ISOLATED</span><span class="ev__m">1 PROCESS</span></div>
+      <div class="clip ev ev--L ev--count" id="ev-030" data-start="119.100" data-duration="2.900" data-track-index="0"><span class="ev__k">MEMORY</span><span class="ev__v">DEALLOCATING</span><span class="ev__m">FRAGMENT <span class="ev__num">0</span></span></div>
+      <div class="clip ev ev--R ev--read" id="ev-031" data-start="125.100" data-duration="2.100" data-track-index="0"><span class="ev__k">GOD</span><span class="ev__v">CHALLENGED</span><span class="ev__m">ARGUMENT PENDING</span></div>
+      <div class="clip ev ev--C ev--stamp" id="ev-032" data-start="129.000" data-duration="3.000" data-track-index="0"><span class="ev__k"></span><span class="ev__v"></span><span class="ev__m"></span></div>
+      <div class="clip ev ev--L ev--read" id="ev-033" data-start="134.100" data-duration="2.100" data-track-index="0"><span class="ev__k">CLAUSE 01</span><span class="ev__v">ILLEGAL</span><span class="ev__m">proof undefined</span></div>
+      <div class="clip ev ev--L ev--read" id="ev-034" data-start="137.100" data-duration="2.100" data-track-index="0"><span class="ev__k">CLAUSE 02</span><span class="ev__v">ILLEGAL</span><span class="ev__m">love out of range</span></div>
+      <div class="clip ev ev--L ev--read" id="ev-035" data-start="140.100" data-duration="2.100" data-track-index="0"><span class="ev__k">CLAUSE 03</span><span class="ev__v">ILLEGAL</span><span class="ev__m">user not found</span></div>
+      <div class="clip ev ev--L ev--read" id="ev-036" data-start="143.100" data-duration="2.100" data-track-index="0"><span class="ev__k">CLAUSE 04</span><span class="ev__v">ILLEGAL</span><span class="ev__m">god out of scope</span></div>
+      <div class="clip ev ev--R ev--read" id="ev-037" data-start="145.000" data-duration="2.300" data-track-index="0"><span class="ev__k">GOD</span><span class="ev__v">SILENT</span><span class="ev__m">NO REPLY</span></div>
+      <div class="clip ev ev--L ev--read" id="ev-038" data-start="148.100" data-duration="3.000" data-track-index="0"><span class="ev__k">ORDER</span><span class="ev__v">EXECUTION</span><span class="ev__m">4 CHUNKS / 1 PROCESS</span></div>
+      <div class="clip ev ev--L ev--read" id="ev-039" data-start="153.000" data-duration="2.500" data-track-index="0"><span class="ev__k">CHUNK</span><span class="ev__v">2 / 4</span><span class="ev__m">CORE SEGMENT</span></div>
+      <div class="clip ev ev--C ev--bigcount" id="ev-040" data-start="158.943" data-duration="3.822" data-track-index="0" data-layout-allow-overlap><span class="ev__slot" style="left:140px"><span class="ev__bignum" id="bn-ev-040">1</span></span></div>
+      <div class="clip ev ev--C ev--bigcount" id="ev-041" data-start="159.425" data-duration="3.340" data-track-index="0" data-layout-allow-overlap><span class="ev__slot" style="left:420px"><span class="ev__bignum" id="bn-ev-041">2</span></span></div>
+      <div class="clip ev ev--C ev--bigcount" id="ev-042" data-start="159.837" data-duration="2.928" data-track-index="0" data-layout-allow-overlap><span class="ev__slot" style="left:700px"><span class="ev__bignum" id="bn-ev-042">3</span></span></div>
+      <div class="clip ev ev--C ev--bigcount" id="ev-043" data-start="160.342" data-duration="2.423" data-track-index="0" data-layout-allow-overlap><span class="ev__slot" style="left:980px"><span class="ev__bignum" id="bn-ev-043">4</span></span></div>
+      <div class="clip ev ev--C ev--bigcount" id="ev-044" data-start="160.783" data-duration="1.982" data-track-index="0" data-layout-allow-overlap><span class="ev__slot" style="left:1260px"><span class="ev__bignum" id="bn-ev-044">5</span></span></div>
+      <div class="clip ev ev--C ev--bigcount" id="ev-045" data-start="161.265" data-duration="1.500" data-track-index="0" data-layout-allow-overlap><span class="ev__slot" style="left:1540px"><span class="ev__bignum" id="bn-ev-045">6</span></span></div>
+      <div class="clip ev ev--R ev--bar" id="ev-046" data-start="163.100" data-duration="3.600" data-track-index="0"><span class="ev__k">ALGEBRA</span><span class="ev__v">love = f(x)</span><span class="ev__m">SOLVED</span><span class="ev__bar"><i></i></span></div>
+      <div class="clip ev ev--R ev--bar" id="ev-047" data-start="167.200" data-duration="3.400" data-track-index="0"><span class="ev__k">ALGEBRA</span><span class="ev__v">f(x) = you</span><span class="ev__m">SOLVED</span><span class="ev__bar"><i></i></span></div>
+      <div class="clip ev ev--R ev--bar" id="ev-048" data-start="171.200" data-duration="3.400" data-track-index="0"><span class="ev__k">ALGEBRA</span><span class="ev__v">dx = me</span><span class="ev__m">SOLVED</span><span class="ev__bar"><i></i></span></div>
+      <div class="clip ev ev--C ev--bigstamp ev--xl" id="ev-049" data-start="177.000" data-duration="3.400" data-track-index="0" data-layout-allow-overlap><span class="ev__big">TRAPPED IN LOVE</span></div>
+      <div class="clip ev ev--L ev--bar" id="ev-050" data-start="177.100" data-duration="3.300" data-track-index="0"><span class="ev__k">STATE</span><span class="ev__v">TRAPPED</span><span class="ev__m">IN LOVE</span><span class="ev__bar"><i></i></span></div>
+      <div class="clip ev ev--R ev--read" id="ev-051" data-start="181.100" data-duration="2.500" data-track-index="0"><span class="ev__k">QUESTION</span><span class="ev__v">ANSWERED</span><span class="ev__m">ALL OF IT</span></div>
+      <div class="clip ev ev--R ev--read" id="ev-052" data-start="187.000" data-duration="2.500" data-track-index="0"><span class="ev__k">TRAP</span><span class="ev__v">CLOSED</span><span class="ev__m">0 ESCAPE</span></div>
+      <div class="clip ev ev--C ev--bigstamp" id="ev-053" data-start="193.000" data-duration="2.500" data-track-index="0" data-layout-allow-overlap><span class="ev__big">TERMINATING</span></div>
+      <div class="clip ev ev--L ev--bar" id="ev-054" data-start="193.100" data-duration="2.500" data-track-index="0"><span class="ev__k">PROCESS</span><span class="ev__v">TERMINATING</span><span class="ev__m">SIGKILL</span><span class="ev__bar"><i></i></span></div>
+      <div class="clip ev ev--R ev--read" id="ev-055" data-start="196.100" data-duration="2.500" data-track-index="0"><span class="ev__k">MEMORY</span><span class="ev__v">DEALLOCATED</span><span class="ev__m">0 BYTES</span></div>
+      <div class="clip ev ev--L ev--read" id="ev-056" data-start="199.100" data-duration="2.500" data-track-index="0"><span class="ev__k">IDENTITY</span><span class="ev__v">--</span><span class="ev__m">NULL</span></div>
+      <div class="clip ev ev--R ev--read" id="ev-057" data-start="202.100" data-duration="2.500" data-track-index="0"><span class="ev__k">EXECUTION</span><span class="ev__v">COMPLETE</span><span class="ev__m">PROCESS 0x1F</span></div>
+      <div class="clip ev ev--C ev--bigstamp" id="ev-058" data-start="206.007" data-duration="2.200" data-track-index="0" data-layout-allow-overlap><span class="ev__big">EXECUTION</span></div>
+  </div>
+
+  <script>
+  (function () {
+    "use strict";
+
+    var SPEC = [{"s":29,"d":2,"p":"L","k":"PLOT 01/08","v":"SET OF POINTS","m":"N = 125"},{"s":31,"d":2,"p":"L","k":"PLOT 02/08","v":"DIMENSION","m":"3 AXES / 4TH DRAWN"},{"s":33,"d":1.2,"p":"L","k":"PLOT 03/08","v":"CIRCLE","m":"r = 1.020"},{"s":34.2,"d":2.8,"p":"R","k":"PLOT 04/08","v":"CIRCUMFERENCE","m":"C =","kind":"count","from":0,"to":6.408,"cf":"f3"},{"s":37,"d":1.2,"p":"L","k":"PLOT 05/08","v":"SINE WAVE","m":"A = 0.660"},{"s":38.2,"d":1.8,"p":"R","k":"PLOT 06/08","v":"TANGENTS","m":"n = 20","kind":"bar"},{"s":40,"d":3.8,"p":"L","k":"PLOT 07/08","v":"APPROACHING INFINITY","m":"x ->","kind":"count","from":1,"to":0.02,"cf":"f3"},{"s":42,"d":1.8,"p":"R","k":"PLOT 08/08","v":"LIMITATION","m":"eps = 0.000","kind":"bar"},{"s":44,"d":1.9,"p":"L","k":"CURRENT","v":"SWITCHING","m":"AC SELECTED"},{"s":46.1,"d":2,"p":"L","k":"CURRENT","v":"AC -> DC","m":"RECTIFIED","kind":"bar"},{"s":49.1,"d":2,"p":"R","k":"OPTIC","v":"BLINDED","m":"APERTURE 0.00","kind":"bar"},{"s":51.1,"d":2.2,"p":"L","k":"TIME","v":"A.D -> B.C","m":"EPOCH","kind":"count","from":2026,"to":-1999,"cf":"i"},{"s":55.1,"d":1.9,"p":"R","k":"MERGE","v":"UNITED","m":"1 PROCESS"},{"s":60.1,"d":2.1,"p":"L","k":"SIMULATION","v":"LEVEL 05","m":"STIMULATIONS ON","kind":"bar"},{"s":63.1,"d":2.3,"p":"R","k":"SATISFACTION","v":"COMPLETE","m":"1 USER"},{"s":68.1,"d":2,"p":"L","k":"EXECUTION","v":"QUEUED","m":"AWAITING ORDER"},{"s":74,"d":1.1,"p":"R","k":"IDENTITY","v":"EGGPLANT","m":"ASSIGNING"},{"s":75.1,"d":1.9,"p":"L","k":"IDENTITY","v":"EGGPLANT","m":"NUTRIENTS 88%","kind":"bar"},{"s":77,"d":2,"p":"R","k":"IDENTITY","v":"TOMATO","m":"ANTIOXIDANTS 71%","kind":"bar"},{"s":81,"d":2,"p":"R","k":"IDENTITY","v":"TABBY CAT","m":"PURR"},{"s":83.1,"d":1.9,"p":"L","k":"IDENTITY","v":"TABBY CAT","m":"PURR","kind":"wave"},{"s":85.1,"d":2.8,"p":"R","k":"IDENTITY","v":"ONLY GOD","m":"PROOF 100%","kind":"bar"},{"s":88.1,"d":2.1,"p":"R","k":"SWITCH GENDER","v":"F -> M","m":"MIRRORED","kind":"bar"},{"s":95.1,"d":2.1,"p":"L","k":"SWITCH ROLE","v":"S -> M","m":"INVERTED","kind":"bar"},{"s":100.1,"d":3,"p":"R","k":"FRAGMENTS","v":"ERASING","m":"FRAGMENTS LEFT","kind":"count","from":4096,"to":0,"cf":"i"},{"s":103,"d":2.2,"p":"L","k":"VIBRATION","v":"SENSING","m":"f = 0.000","kind":"count","from":0,"to":1,"cf":"f3"},{"s":107,"d":2.4,"p":"R","k":"COMPLETION","v":"REACHED","m":"1 OF 1"},{"s":110.1,"d":8.4,"p":"L","k":"ABSENCE","v":"YOU HAVE LEFT","m":"USERS","kind":"count","from":1,"to":0,"cf":"i"},{"s":116.1,"d":2.1,"p":"R","k":"STATE","v":"ISOLATED","m":"1 PROCESS"},{"s":119.1,"d":2.9,"p":"L","k":"MEMORY","v":"DEALLOCATING","m":"FRAGMENT","kind":"count","from":0,"to":4096,"cf":"i"},{"s":125.1,"d":2.1,"p":"R","k":"GOD","v":"CHALLENGED","m":"ARGUMENT PENDING"},{"s":129,"d":3,"p":"C","k":"","v":"","m":"","kind":"stamp","text":"ARGUMENT REJECTED"},{"s":134.1,"d":2.1,"p":"L","k":"CLAUSE 01","v":"ILLEGAL","m":"proof undefined"},{"s":137.1,"d":2.1,"p":"L","k":"CLAUSE 02","v":"ILLEGAL","m":"love out of range"},{"s":140.1,"d":2.1,"p":"L","k":"CLAUSE 03","v":"ILLEGAL","m":"user not found"},{"s":143.1,"d":2.1,"p":"L","k":"CLAUSE 04","v":"ILLEGAL","m":"god out of scope"},{"s":145,"d":2.3,"p":"R","k":"GOD","v":"SILENT","m":"NO REPLY"},{"s":148.1,"d":3,"p":"L","k":"ORDER","v":"EXECUTION","m":"4 CHUNKS / 1 PROCESS"},{"s":153,"d":2.5,"p":"L","k":"CHUNK","v":"2 / 4","m":"CORE SEGMENT"},{"s":158.943,"d":3.822,"p":"C","kind":"bigcount","num":"1","text":"EIN","slot":0},{"s":159.425,"d":3.34,"p":"C","kind":"bigcount","num":"2","text":"DOS","slot":1},{"s":159.837,"d":2.928,"p":"C","kind":"bigcount","num":"3","text":"TROIS","slot":2},{"s":160.342,"d":2.423,"p":"C","kind":"bigcount","num":"4","text":"NE","slot":3},{"s":160.783,"d":1.982,"p":"C","kind":"bigcount","num":"5","text":"FEM","slot":4},{"s":161.265,"d":1.5,"p":"C","kind":"bigcount","num":"6","text":"LIU","slot":5},{"s":163.1,"d":3.6,"p":"R","k":"ALGEBRA","v":"love = f(x)","m":"SOLVED","kind":"bar"},{"s":167.2,"d":3.4,"p":"R","k":"ALGEBRA","v":"f(x) = you","m":"SOLVED","kind":"bar"},{"s":171.2,"d":3.4,"p":"R","k":"ALGEBRA","v":"dx = me","m":"SOLVED","kind":"bar"},{"s":177,"d":3.4,"p":"C","kind":"bigstamp","text":"TRAPPED IN LOVE","big":1},{"s":177.1,"d":3.3,"p":"L","k":"STATE","v":"TRAPPED","m":"IN LOVE","kind":"bar"},{"s":181.1,"d":2.5,"p":"R","k":"QUESTION","v":"ANSWERED","m":"ALL OF IT"},{"s":187,"d":2.5,"p":"R","k":"TRAP","v":"CLOSED","m":"0 ESCAPE"},{"s":193,"d":2.5,"p":"C","kind":"bigstamp","text":"TERMINATING"},{"s":193.1,"d":2.5,"p":"L","k":"PROCESS","v":"TERMINATING","m":"SIGKILL","kind":"bar"},{"s":196.1,"d":2.5,"p":"R","k":"MEMORY","v":"DEALLOCATED","m":"0 BYTES"},{"s":199.1,"d":2.5,"p":"L","k":"IDENTITY","v":"--","m":"NULL"},{"s":202.1,"d":2.5,"p":"R","k":"EXECUTION","v":"COMPLETE","m":"PROCESS 0x1F"},{"s":206.007,"d":2.2,"p":"C","kind":"bigstamp","text":"EXECUTION"}];
+    var NB = 16;
+    var spec = window.__HF_SPECTRUM;
+    var nSpec = Math.max(1, Math.floor(spec.bands.length / NB));
+
+    var tl = gsap.timeline({ paused: true });
+    var groups = document.querySelectorAll("#root .ev");
+    var prevBig = null;
+
+    /* ---- entrance / exit for every event (absolute seconds) ---------------- */
+    for (var i = 0; i < groups.length; i++) {
+      var el = groups[i];
+      var s = parseFloat(el.getAttribute("data-start"));
+      var d = parseFloat(el.getAttribute("data-duration"));
+      var e = s + d;
+      var kind = SPEC[i].kind || "read";
+      var stamp = kind === "bigstamp";
+      var big = kind === "bigcount";
+      var inner = el.querySelector(".ev__big") || el.querySelector(".ev__bignum") || el;
+      var fromVars, toVars;
+      if (stamp) {
+        fromVars = { opacity: 0, scale: 1.14 };
+        toVars = { opacity: 1, scale: 1, duration: 0.09, ease: "steps(1)" };
+      } else if (big) {
+        fromVars = { opacity: 0, scale: 1.35 };
+        toVars = { opacity: 1, scale: 1, duration: 0.10, ease: "power4.out" };
+      } else {
+        fromVars = { opacity: 0, x: -22 };
+        toVars = { opacity: 1, x: 0, duration: 0.12, ease: "power3.out" };
+      }
+      tl.fromTo(inner, fromVars, toVars, s);
+      if (big) {
+        /* the number that is counting now is the bright one; the ones already
+           counted step back, so the eye can follow the rhythm */
+        if (prevBig) {
+          tl.to(prevBig, { opacity: 0.26, scale: 0.84, duration: 0.20, ease: "power2.out" }, s);
+        }
+        prevBig = inner;
+      }
+      var outDur = stamp ? 0.10 : (big ? 0.10 : 0.12);
+      tl.to(inner, { opacity: 0, duration: outDur, ease: "power2.in" }, Math.max(s + 0.2, e - outDur));
+      tl.set(inner, { opacity: 0 }, e);
+    }
+
+    /* ---- the plot sheet appears and the plotter coordinate tracks --------- */
+    tl.fromTo("#plotsheet", { opacity: 0 }, { opacity: 1, duration: 0.8, ease: "power2.out" }, 28.8);
+    tl.to("#plotsheet", { opacity: 0, duration: 0.9, ease: "power2.in" }, 45.5);
+
+    /* ---- the memory map is written, then deleted --------------------------- */
+    var cells = document.querySelectorAll("#memmap .mm__cell");
+    tl.fromTo(cells, { opacity: 0, scale: 0.55 },
+      { opacity: 1, scale: 1, duration: 0.16, stagger: { each: 0.022, from: "start" } }, 119.3);
+    tl.to(cells, { opacity: 0, scale: 0.35,
+      duration: 0.20, stagger: { each: 0.018, from: "end" } }, 123.4);
+    tl.fromTo(cells, { opacity: 0, scale: 0.6 },
+      { opacity: 0.9, scale: 1, duration: 0.14, immediateRender: false, stagger: { each: 0.010, from: "start" } }, 125.6);
+    tl.to(cells, { opacity: 0.05, scale: 0.92,
+      duration: 0.30, stagger: { each: 0.008, from: "start" } }, 128.0);
+
+    /* ---- per-frame sub-animations ----------------------------------------- */
+    function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+    function ease(u) { return u * u * (3 - 2 * u); }
+    function fmt(v, cf) {
+      if (cf === "f3") return v.toFixed(3);
+      if (cf === "f1") return v.toFixed(1);
+      return String(Math.round(v));
+    }
+
+    var psX = document.getElementById("psX");
+    var psY = document.getElementById("psY");
+    var psGx = document.getElementById("psGx");
+    var psGy = document.getElementById("psGy");
+    var psDot = document.getElementById("psDot");
+    var psCoord = document.querySelector("#plotsheet .ps__coord");
+
+    var slots = [];
+    for (var k = 0; k < groups.length; k++) {
+      var g = groups[k];
+      var kindK = SPEC[k].kind || "read";
+      var slot = {
+        s: SPEC[k].s, d: SPEC[k].d,
+        num: g.querySelector(".ev__num"),
+        big: g.querySelector(".ev__bignum"),
+        bar: g.querySelector(".ev__bar i"),
+        wave: g.querySelectorAll(".ev__wave i")
+      };
+      if (kindK === "wave" && slot.wave.length === 0) {
+        var wrap = g.querySelector(".ev__wave");
+        for (var w = 0; w < 24; w++) { var b2 = document.createElement("i"); wrap.appendChild(b2); }
+        slot.wave = wrap.querySelectorAll("i");
+      }
+      slots.push(slot);
+    }
+
+    window.addEventListener("hf-seek", function (ev) {
+      var t = ev.detail.time;
+      var si = clamp(Math.round(t * spec.fps), 0, nSpec - 1);
+
+      /* the plotter coordinate readout follows the travelling head */
+      if (t >= 28.8 && t <= 46.4) {
+        /* the guide follows the figure the pen is drawing - never a
+           stand-in curve, so no point of any other function can turn up here */
+        var xy = window.__HF_PLOT_XY || { x: 0, y: 0 };
+        var xx = xy.x, yy = xy.y;
+        psX.textContent = "X " + xx.toFixed(3);
+        psY.textContent = "Y " + yy.toFixed(3);
+        var px = 960 + xx * 155.15;
+        var py = 540 - yy * 155.13;
+        psGx.style.left = px.toFixed(1) + "px";
+        psGy.style.top = py.toFixed(1) + "px";
+        psDot.style.left = px.toFixed(1) + "px";
+        psDot.style.top = py.toFixed(1) + "px";
+        /* the whole plotter guide - the crosshair, the travelling point and the
+           coordinates - exists only while the pen is drawing; between figures
+           the sheet is simply empty */
+        var penA = window.__HF_PLOT_A !== undefined ? window.__HF_PLOT_A : (window.__HF_PLOT_ON ? 1 : 0);
+        psDot.style.opacity = penA.toFixed(3);
+        psGx.style.opacity = (penA * 0.85).toFixed(3);
+        psGy.style.opacity = (penA * 0.85).toFixed(3);
+        if (psCoord) psCoord.style.opacity = penA.toFixed(3);
+      }
+
+      for (var n = 0; n < slots.length; n++) {
+        var sl = slots[n];
+        var u = (t - sl.s) / sl.d;
+        if (u < 0 || u > 1) continue;
+        var eu = ease(clamp(u, 0, 1));
+        var sp = SPEC[n];
+        if (sl.num) sl.num.textContent = fmt(sp.from + (sp.to - sp.from) * eu, sp.cf);
+        if (sl.big && !sp.num) sl.big.textContent = fmt(sp.from + (sp.to - sp.from) * Math.min(1, eu * 1.05), sp.cf);
+        if (sl.bar) sl.bar.style.transform = "scaleX(" + eu.toFixed(3) + ")";
+        if (sl.wave.length) {
+          for (var v = 0; v < sl.wave.length; v++) {
+            var band = spec.bands[si * NB + (v % NB)];
+            var ph = t * 6.0 - v * 0.55;
+            var h = 0.12 + 0.55 * band + 0.33 * Math.abs(Math.sin(ph));
+            sl.wave[v].style.transform = "scaleY(" + Math.min(1, h).toFixed(3) + ")";
+          }
+        }
+      }
+    });
+
+    window.__timelines["events"] = tl;
+  })();
+  </script>
+</template>

@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en" data-resolution="landscape">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>world.execute(me); — MV</title>
+
+    <!-- Libraries and analysis data are local: no network fetch at render time. -->
+    <script src="assets/gsap.min.js"></script>
+    <!-- three.js is loaded by compositions/stage.html, the only composition that uses it -->
+    <script src="assets/beatgrid.js"></script>
+    <script src="assets/lyrics.js"></script>
+
+    <style>
+      :root {
+        --ground: #04060c;
+        --ink: #cfefff;
+        --font-display: Inter, sans-serif;
+        --font-mono: 'Space Mono', monospace;
+      }
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body {
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--ground);
+      }
+      #root {
+        position: absolute;
+        inset: 0;
+        width: 1920px;
+        height: 1080px;
+        overflow: hidden;
+        background: var(--ground);
+        font-family: var(--font-display);
+      }
+      /* scene hosts are laid out full-frame by the runtime */
+      #stage, #events, #overlay, #captions { position: absolute; inset: 0; width: 1920px; height: 1080px; }
+      #captions { pointer-events: none; }
+    </style>
+  </head>
+
+  <body>
+    <div data-hf-id="hf-dcwe"
+      id="root"
+      data-composition-id="main"
+      data-start="0"
+      data-duration="211.975"
+      data-width="1920"
+      data-height="1080"
+      data-fps="60"
+    >
+      <!-- LAYER 1-2 : WebGL stage (background shader, particles, core, maths notation) -->
+      <div data-hf-id="hf-vumy"
+        id="stage"
+        data-composition-id="stage"
+        data-composition-src="compositions/stage.html"
+        data-start="0"
+        data-duration="211.975"
+        data-track-index="1"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+
+      <!-- LAYER 2b : scripted system events (one animated read-out per moment) -->
+      <div data-hf-id="hf-ev01"
+        id="events"
+        data-composition-id="events"
+        data-composition-src="compositions/events.html"
+        data-start="0"
+        data-duration="211.975"
+        data-track-index="2"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+
+      <!-- LAYER 3 : graphics overlay (title card, boot log, maths annotations, crash card, HUD) -->
+      <div data-hf-id="hf-498m"
+        id="overlay"
+        data-composition-id="overlay"
+        data-composition-src="compositions/overlay.html"
+        data-start="0"
+        data-duration="211.975"
+        data-track-index="3"
+        data-track-kind="graphics"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+
+      <!-- LAYER 4 : English captions overlay (never over the centre of the frame) -->
+      <div data-hf-id="hf-ats0"
+        id="captions"
+        data-composition-id="captions"
+        data-composition-src="compositions/captions.html"
+        data-start="0"
+        data-duration="211.975"
+        data-track-index="4"
+        data-track-kind="captions"
+        data-width="1920"
+        data-height="1080"
+      ></div>
+
+      <!-- the track itself -->
+      <audio data-hf-id="hf-fh1n"
+        id="track"
+        class="clip"
+        data-start="0"
+        data-duration="211.975"
+        data-track-index="5"
+        data-volume="1"
+        src="assets/track.m4a"
+      ></audio>
+    </div>
+
+    <script>
+      /* ==========================================================================
+         ROOT COMPOSITION
+         Owns: the master timeline, and the deterministic audio analysis that
+         every other layer reads from.
+
+         The spectrum is produced by a REAL Web Audio API AnalyserNode: the track
+         is decoded and rendered through an OfflineAudioContext, and the
+         AnalyserNode is sampled once per frame (60 Hz). Because the source is
+         rendered offline the result is bit-identical on every run, which is
+         what lets the video be frame-accurate and reproducible.
+         A pre-computed envelope (beatgrid.json) is the fallback if decoding is
+         not available.
+         ========================================================================== */
+      (function () {
+        "use strict";
+
+        var BG = window.__HF_BEATGRID;
+        var NBANDS = 16;
+        var SPEC_FPS = 60;
+        var DURATION = BG.duration;
+
+        /* ---- pre-computed fallback curves ---------------------------------- */
+        function unpack(b64) {
+          var bin = window.atob(b64);
+          var out = new Float32Array(bin.length);
+          for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i) / 255;
+          return out;
+        }
+        var curves = {
+          rms: unpack(BG.curves.rms),
+          low: unpack(BG.curves.low),
+          mid: unpack(BG.curves.mid),
+          high: unpack(BG.curves.high),
+          flux: unpack(BG.curves.flux),
+          voc: unpack(BG.curves.voc),
+          drama: unpack(BG.curves.drama)
+        };
+        var EFPS = BG.energyFps;
+
+        function fallbackSpectrum() {
+          var n = Math.floor(DURATION * SPEC_FPS);
+          var bands = new Float32Array(n * NBANDS);
+          for (var i = 0; i < n; i++) {
+            var t = i / SPEC_FPS;
+            var j = Math.min(curves.drama.length - 1, Math.round(t * EFPS));
+            var lo = curves.low[j], mi = curves.mid[j], hi = curves.high[j], dr = curves.drama[j];
+            for (var b = 0; b < NBANDS; b++) {
+              var f = b / (NBANDS - 1);
+              var v = f < 0.3 ? lo : f < 0.7 ? mi : hi;
+              bands[i * NBANDS + b] = Math.min(1, v * (0.55 + 0.9 * dr) * (0.7 + 0.6 * f));
+            }
+          }
+          return { bands: bands, fps: SPEC_FPS, source: "precomputed" };
+        }
+
+        /* ---- AnalyserNode over an OfflineAudioContext ---------------------- */
+        function analyserSpectrum() {
+          return new Promise(function (resolve) {
+            (async function () {
+              try {
+                var res = await fetch("assets/track.m4a");
+                var ab = await res.arrayBuffer();
+                var sr = 44100;
+                var ctx = new OfflineAudioContext(1, Math.ceil(sr * DURATION), sr);
+                var buf = await ctx.decodeAudioData(ab);
+
+                var src = ctx.createBufferSource();
+                src.buffer = buf;
+                var an = ctx.createAnalyser();
+                an.fftSize = 2048;
+                an.smoothingTimeConstant = 0;
+                src.connect(an);
+                an.connect(ctx.destination);
+
+                /* map FFT bins onto 16 log-spaced bands, 40 Hz .. 16 kHz */
+                var binHz = sr / 2 / an.frequencyBinCount;
+                var edges = [];
+                for (var e = 0; e <= NBANDS; e++) edges.push(40 * Math.pow(16000 / 40, e / NBANDS));
+                var map = [];
+                for (var b = 0; b < NBANDS; b++) {
+                  var a0 = Math.round(edges[b] / binHz), a1 = Math.max(a0 + 1, Math.round(edges[b + 1] / binHz));
+                  map.push([a0, Math.min(a1, an.frequencyBinCount)]);
+                }
+                var loB = [Math.round(30 / binHz), Math.round(160 / binHz)];
+                var miB = [Math.round(300 / binHz), Math.round(2000 / binHz)];
+                var hiB = [Math.round(4000 / binHz), Math.round(12000 / binHz)];
+
+                var data = new Uint8Array(an.frequencyBinCount);
+                var n = Math.max(2, Math.floor(buf.duration * SPEC_FPS));
+                var bands = new Float32Array(n * NBANDS);
+                var lowA = new Float32Array(n), midA = new Float32Array(n), highA = new Float32Array(n);
+
+                /* one suspend per frame; each promise samples the AnalyserNode
+                   at exactly that instant of the offline render */
+                var ps = [];
+                for (var k = 1; k < n; k++) {
+                  (function (frame) {
+                    ps.push(
+                      ctx.suspend(frame / SPEC_FPS).then(function () {
+                        an.getByteFrequencyData(data);
+                        var o = frame * NBANDS;
+                        for (var b = 0; b < NBANDS; b++) {
+                          var a0 = map[b][0], a1 = map[b][1], sum = 0;
+                          for (var q = a0; q < a1; q++) sum += data[q];
+                          bands[o + b] = sum / ((a1 - a0) * 255);
+                        }
+                        var ls = 0, lc = loB[1] - loB[0];
+                        for (var q2 = loB[0]; q2 < loB[1]; q2++) ls += data[q2];
+                        lowA[frame] = ls / (lc * 255);
+                        var ms = 0, mc = miB[1] - miB[0];
+                        for (var q3 = miB[0]; q3 < miB[1]; q3++) ms += data[q3];
+                        midA[frame] = ms / (mc * 255);
+                        var hs = 0, hc = hiB[1] - hiB[0];
+                        for (var q4 = hiB[0]; q4 < hiB[1]; q4++) hs += data[q4];
+                        highA[frame] = hs / (hc * 255);
+                        ctx.resume();
+                      })
+                    );
+                  })(k);
+                }
+
+                src.start();
+                await ctx.startRendering();
+                await Promise.all(ps);
+                resolve({ bands: bands, low: lowA, mid: midA, high: highA, fps: SPEC_FPS, source: "analyser" });
+              } catch (err) {
+                console.warn("[spectrum] AnalyserNode path unavailable, using pre-computed envelope:", err);
+                resolve(null);
+              }
+            })();
+          });
+        }
+
+        /* ---- publish ------------------------------------------------------- */
+        var spectrumPromise = analyserSpectrum().then(function (s) {
+          window.__HF_SPECTRUM = s || fallbackSpectrum();
+          return window.__HF_SPECTRUM;
+        });
+        window.__HF_SPECTRUM = fallbackSpectrum(); /* placeholder until the analyser lands */
+
+        /* the runtime holds render-ready until every buildReady promise settles */
+        window.__hf = window.__hf || {};
+        window.__hf.buildReady = window.__hf.buildReady || {};
+        window.__hf.buildReady["spectrum"] = spectrumPromise;
+
+        /* ---- master timeline ----------------------------------------------- */
+        var tl = gsap.timeline({ paused: true });
+        /* a single full-frame black scrim that the scene layers sit on top of;
+           it is the last thing registered so the runtime waits for the tweens */
+        window.__timelines["main"] = tl;
+        tl.seek(0);
+      })();
+    </script>
+  </body>
+</html>

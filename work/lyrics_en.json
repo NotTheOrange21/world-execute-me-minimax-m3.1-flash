@@ -1,0 +1,553 @@
+{
+ "source": "world.execute(me);.lrc",
+ "rules": "english-only rendering; chinese lines used as semantic reference only; counting lines split one cue per beat (work/align_lyrics.py); final word snapped to the beat carrying its vocal attack (206.007 s)",
+ "count": 89,
+ "droppedChineseLines": 85,
+ "droppedMetadataLines": 3,
+ "droppedBlankLines": 3,
+ "titleCredits": [
+  "world.execute(me); - Mili"
+ ],
+ "lines": [
+  {
+   "startTime": 0.0,
+   "text": "Switch on the power line",
+   "lang": "en",
+   "endTime": 1.1
+  },
+  {
+   "startTime": 1.0,
+   "text": "Remember to put on protection",
+   "lang": "en",
+   "endTime": 3.0
+  },
+  {
+   "startTime": 3.0,
+   "text": "Lay down your pieces",
+   "lang": "en",
+   "endTime": 5.0
+  },
+  {
+   "startTime": 5.0,
+   "text": "And let's begin object creation",
+   "lang": "en",
+   "endTime": 7.0
+  },
+  {
+   "startTime": 7.0,
+   "text": "Fill in my data parameters initialisation",
+   "lang": "en",
+   "endTime": 11.0
+  },
+  {
+   "startTime": 11.0,
+   "text": "Setup our new world",
+   "lang": "en",
+   "endTime": 12.1
+  },
+  {
+   "startTime": 12.0,
+   "text": "And let's begin the simulation",
+   "lang": "en",
+   "endTime": 20.0
+  },
+  {
+   "startTime": 29.0,
+   "text": "If I'm a set of points",
+   "lang": "en",
+   "endTime": 31.0
+  },
+  {
+   "startTime": 31.0,
+   "text": "Then I will give you my dimension",
+   "lang": "en",
+   "endTime": 33.0
+  },
+  {
+   "startTime": 33.0,
+   "text": "If I'm a circle",
+   "lang": "en",
+   "endTime": 34.1
+  },
+  {
+   "startTime": 34.0,
+   "text": "Then I will give you my circumference",
+   "lang": "en",
+   "endTime": 37.0
+  },
+  {
+   "startTime": 37.0,
+   "text": "If I'm a sine wave",
+   "lang": "en",
+   "endTime": 38.1
+  },
+  {
+   "startTime": 38.0,
+   "text": "Then you can sit on all my tangents",
+   "lang": "en",
+   "endTime": 40.0
+  },
+  {
+   "startTime": 40.0,
+   "text": "If I approach infinity",
+   "lang": "en",
+   "endTime": 42.0
+  },
+  {
+   "startTime": 42.0,
+   "text": "Then you can be my limitations",
+   "lang": "en",
+   "endTime": 44.0
+  },
+  {
+   "startTime": 44.0,
+   "text": "Switch my current",
+   "lang": "en",
+   "endTime": 46.0
+  },
+  {
+   "startTime": 46.0,
+   "text": "To AC to DC",
+   "lang": "en",
+   "endTime": 47.1
+  },
+  {
+   "startTime": 47.0,
+   "text": "And then blind my vision",
+   "lang": "en",
+   "endTime": 49.0
+  },
+  {
+   "startTime": 49.0,
+   "text": "So dizzy so dizzy",
+   "lang": "en",
+   "endTime": 51.0
+  },
+  {
+   "startTime": 51.0,
+   "text": "Oh we can travel",
+   "lang": "en",
+   "endTime": 53.0
+  },
+  {
+   "startTime": 53.0,
+   "text": "To A.D to B.C",
+   "lang": "en",
+   "endTime": 55.0
+  },
+  {
+   "startTime": 55.0,
+   "text": "And we can unite",
+   "lang": "en",
+   "endTime": 57.0
+  },
+  {
+   "startTime": 57.0,
+   "text": "So deeply so deeply",
+   "lang": "en",
+   "endTime": 59.0
+  },
+  {
+   "startTime": 59.0,
+   "text": "If I can",
+   "lang": "en",
+   "endTime": 60.1
+  },
+  {
+   "startTime": 60.0,
+   "text": "If I can give you all the stimulations",
+   "lang": "en",
+   "endTime": 62.0
+  },
+  {
+   "startTime": 62.0,
+   "text": "Then I can",
+   "lang": "en",
+   "endTime": 63.1
+  },
+  {
+   "startTime": 63.0,
+   "text": "Then I can be your only satisfaction",
+   "lang": "en",
+   "endTime": 66.0
+  },
+  {
+   "startTime": 66.0,
+   "text": "If I can make you happy",
+   "lang": "en",
+   "endTime": 68.0
+  },
+  {
+   "startTime": 68.0,
+   "text": "I will run the execution",
+   "lang": "en",
+   "endTime": 70.0
+  },
+  {
+   "startTime": 70.0,
+   "text": "Though we are trapped",
+   "lang": "en",
+   "endTime": 71.1
+  },
+  {
+   "startTime": 71.0,
+   "text": "In this strange strange simulation",
+   "lang": "en",
+   "endTime": 74.0
+  },
+  {
+   "startTime": 74.0,
+   "text": "If I'm an eggplant",
+   "lang": "en",
+   "endTime": 75.1
+  },
+  {
+   "startTime": 75.0,
+   "text": "Then I will give you my nutrients",
+   "lang": "en",
+   "endTime": 77.0
+  },
+  {
+   "startTime": 77.0,
+   "text": "If I'm a tomato",
+   "lang": "en",
+   "endTime": 79.0
+  },
+  {
+   "startTime": 79.0,
+   "text": "Then I'll give you antioxidants",
+   "lang": "en",
+   "endTime": 81.0
+  },
+  {
+   "startTime": 81.0,
+   "text": "If I'm a tabby cat",
+   "lang": "en",
+   "endTime": 83.0
+  },
+  {
+   "startTime": 83.0,
+   "text": "Then I will purr for your enjoyment",
+   "lang": "en",
+   "endTime": 85.0
+  },
+  {
+   "startTime": 85.0,
+   "text": "If I'm the only god",
+   "lang": "en",
+   "endTime": 86.1
+  },
+  {
+   "startTime": 86.0,
+   "text": "Then you're the proof of my existence",
+   "lang": "en",
+   "endTime": 88.0
+  },
+  {
+   "startTime": 88.0,
+   "text": "Switch my gender",
+   "lang": "en",
+   "endTime": 90.0
+  },
+  {
+   "startTime": 90.0,
+   "text": "To F to M",
+   "lang": "en",
+   "endTime": 92.0
+  },
+  {
+   "startTime": 92.0,
+   "text": "And then do whatever",
+   "lang": "en",
+   "endTime": 94.0
+  },
+  {
+   "startTime": 94.0,
+   "text": "From AM to PM",
+   "lang": "en",
+   "endTime": 95.1
+  },
+  {
+   "startTime": 95.0,
+   "text": "Oh switch my role",
+   "lang": "en",
+   "endTime": 97.0
+  },
+  {
+   "startTime": 97.0,
+   "text": "To S to M",
+   "lang": "en",
+   "endTime": 99.0
+  },
+  {
+   "startTime": 99.0,
+   "text": "So we can enter",
+   "lang": "en",
+   "endTime": 101.0
+  },
+  {
+   "startTime": 101.0,
+   "text": "The trance the trance",
+   "lang": "en",
+   "endTime": 103.0
+  },
+  {
+   "startTime": 103.0,
+   "text": "If I can",
+   "lang": "en",
+   "endTime": 104.1
+  },
+  {
+   "startTime": 104.0,
+   "text": "If I can feel your vibrations",
+   "lang": "en",
+   "endTime": 107.0
+  },
+  {
+   "startTime": 107.0,
+   "text": "Then I can",
+   "lang": "en",
+   "endTime": 108.1
+  },
+  {
+   "startTime": 108.0,
+   "text": "Then I can finally be completion",
+   "lang": "en",
+   "endTime": 110.0
+  },
+  {
+   "startTime": 110.0,
+   "text": "Though you have left",
+   "lang": "en",
+   "endTime": 112.0
+  },
+  {
+   "startTime": 112.0,
+   "text": "You have left",
+   "lang": "en",
+   "endTime": 113.1
+  },
+  {
+   "startTime": 113.0,
+   "text": "You have left",
+   "lang": "en",
+   "endTime": 114.1
+  },
+  {
+   "startTime": 114.0,
+   "text": "You have left",
+   "lang": "en",
+   "endTime": 115.1
+  },
+  {
+   "startTime": 115.0,
+   "text": "You have left",
+   "lang": "en",
+   "endTime": 116.1
+  },
+  {
+   "startTime": 116.0,
+   "text": "You have left me in isolation",
+   "lang": "en",
+   "endTime": 118.0
+  },
+  {
+   "startTime": 118.0,
+   "text": "If I can",
+   "lang": "en",
+   "endTime": 119.1
+  },
+  {
+   "startTime": 119.0,
+   "text": "If I can erase all the pointless fragments",
+   "lang": "en",
+   "endTime": 122.0
+  },
+  {
+   "startTime": 122.0,
+   "text": "Then maybe you won't leave me so disheartened",
+   "lang": "en",
+   "endTime": 125.0
+  },
+  {
+   "startTime": 125.0,
+   "text": "Challenging your god",
+   "lang": "en",
+   "endTime": 129.0
+  },
+  {
+   "startTime": 129.0,
+   "text": "You have made some illegal arguments",
+   "lang": "en",
+   "endTime": 137.0
+  },
+  {
+   "startTime": 147.0,
+   "text": "Execution execution execution execution",
+   "lang": "en",
+   "endTime": 151.0
+  },
+  {
+   "startTime": 151.0,
+   "text": "Execution execution execution execution",
+   "lang": "en",
+   "endTime": 155.0
+  },
+  {
+   "startTime": 155.0,
+   "text": "Execution execution execution execution",
+   "lang": "en",
+   "endTime": 158.0
+  },
+  {
+   "startTime": 158.943,
+   "endTime": 159.335,
+   "text": "Ein",
+   "lang": "en",
+   "slot": 0
+  },
+  {
+   "startTime": 159.425,
+   "endTime": 159.747,
+   "text": "Dos",
+   "lang": "en",
+   "slot": 1
+  },
+  {
+   "startTime": 159.837,
+   "endTime": 160.252,
+   "text": "Trois",
+   "lang": "en",
+   "slot": 2
+  },
+  {
+   "startTime": 160.342,
+   "endTime": 160.693,
+   "text": "Ne",
+   "lang": "en",
+   "slot": 3
+  },
+  {
+   "startTime": 160.783,
+   "endTime": 161.175,
+   "text": "Fem",
+   "lang": "en",
+   "slot": 4
+  },
+  {
+   "startTime": 161.0,
+   "text": "Execution",
+   "lang": "en",
+   "endTime": 162.1
+  },
+  {
+   "startTime": 161.265,
+   "endTime": 161.615,
+   "text": "Liu",
+   "lang": "en",
+   "slot": 5
+  },
+  {
+   "startTime": 162.0,
+   "text": "If I can",
+   "lang": "en",
+   "endTime": 163.1
+  },
+  {
+   "startTime": 163.0,
+   "text": "If I can give them all the execution",
+   "lang": "en",
+   "endTime": 166.0
+  },
+  {
+   "startTime": 166.0,
+   "text": "Then I can",
+   "lang": "en",
+   "endTime": 167.1
+  },
+  {
+   "startTime": 167.0,
+   "text": "Then I can be your only execution",
+   "lang": "en",
+   "endTime": 169.0
+  },
+  {
+   "startTime": 169.0,
+   "text": "If I can have you back",
+   "lang": "en",
+   "endTime": 171.0
+  },
+  {
+   "startTime": 171.0,
+   "text": "I will run the execution",
+   "lang": "en",
+   "endTime": 173.0
+  },
+  {
+   "startTime": 173.0,
+   "text": "Though we are trapped",
+   "lang": "en",
+   "endTime": 175.0
+  },
+  {
+   "startTime": 175.0,
+   "text": "We are trapped ah",
+   "lang": "en",
+   "endTime": 177.0
+  },
+  {
+   "startTime": 177.0,
+   "text": "I've studied",
+   "lang": "en",
+   "endTime": 178.1
+  },
+  {
+   "startTime": 178.0,
+   "text": "I've studied how to properly lo-o-ove",
+   "lang": "en",
+   "endTime": 181.0
+  },
+  {
+   "startTime": 181.0,
+   "text": "Question me",
+   "lang": "en",
+   "endTime": 182.1
+  },
+  {
+   "startTime": 182.0,
+   "text": "Question me I can answer all lo-o-ove",
+   "lang": "en",
+   "endTime": 184.0
+  },
+  {
+   "startTime": 184.0,
+   "text": "I know the algebraic expression of lo-o-ove",
+   "lang": "en",
+   "endTime": 188.0
+  },
+  {
+   "startTime": 188.0,
+   "text": "Though you are free",
+   "lang": "en",
+   "endTime": 189.1
+  },
+  {
+   "startTime": 189.0,
+   "text": "I am trapped",
+   "lang": "en",
+   "endTime": 190.1
+  },
+  {
+   "startTime": 190.0,
+   "text": "Trapped in lo-o-ove",
+   "lang": "en",
+   "endTime": 198.0
+  },
+  {
+   "startTime": 206.007,
+   "text": "Execution",
+   "lang": "en",
+   "endTime": 211.859
+  }
+ ]
+}

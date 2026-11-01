@@ -1,0 +1,516 @@
+[
+ {
+  "s": 29,
+  "d": 2,
+  "p": "L",
+  "k": "PLOT 01/08",
+  "v": "SET OF POINTS",
+  "m": "N = 125"
+ },
+ {
+  "s": 31,
+  "d": 2,
+  "p": "L",
+  "k": "PLOT 02/08",
+  "v": "DIMENSION",
+  "m": "3 AXES / 4TH DRAWN"
+ },
+ {
+  "s": 33,
+  "d": 1.2,
+  "p": "L",
+  "k": "PLOT 03/08",
+  "v": "CIRCLE",
+  "m": "r = 1.020"
+ },
+ {
+  "s": 34.2,
+  "d": 2.8,
+  "p": "R",
+  "k": "PLOT 04/08",
+  "v": "CIRCUMFERENCE",
+  "m": "C =",
+  "kind": "count",
+  "from": 0,
+  "to": 6.408,
+  "cf": "f3"
+ },
+ {
+  "s": 37,
+  "d": 1.2,
+  "p": "L",
+  "k": "PLOT 05/08",
+  "v": "SINE WAVE",
+  "m": "A = 0.660"
+ },
+ {
+  "s": 38.2,
+  "d": 1.8,
+  "p": "R",
+  "k": "PLOT 06/08",
+  "v": "TANGENTS",
+  "m": "n = 20",
+  "kind": "bar"
+ },
+ {
+  "s": 40,
+  "d": 3.8,
+  "p": "L",
+  "k": "PLOT 07/08",
+  "v": "APPROACHING INFINITY",
+  "m": "x ->",
+  "kind": "count",
+  "from": 1,
+  "to": 0.02,
+  "cf": "f3"
+ },
+ {
+  "s": 42,
+  "d": 1.8,
+  "p": "R",
+  "k": "PLOT 08/08",
+  "v": "LIMITATION",
+  "m": "eps = 0.000",
+  "kind": "bar"
+ },
+ {
+  "s": 44,
+  "d": 1.9,
+  "p": "L",
+  "k": "CURRENT",
+  "v": "SWITCHING",
+  "m": "AC SELECTED"
+ },
+ {
+  "s": 46.1,
+  "d": 2,
+  "p": "L",
+  "k": "CURRENT",
+  "v": "AC -> DC",
+  "m": "RECTIFIED",
+  "kind": "bar"
+ },
+ {
+  "s": 49.1,
+  "d": 2,
+  "p": "R",
+  "k": "OPTIC",
+  "v": "BLINDED",
+  "m": "APERTURE 0.00",
+  "kind": "bar"
+ },
+ {
+  "s": 51.1,
+  "d": 2.2,
+  "p": "L",
+  "k": "TIME",
+  "v": "A.D -> B.C",
+  "m": "EPOCH",
+  "kind": "count",
+  "from": 2026,
+  "to": -1999,
+  "cf": "i"
+ },
+ {
+  "s": 55.1,
+  "d": 1.9,
+  "p": "R",
+  "k": "MERGE",
+  "v": "UNITED",
+  "m": "1 PROCESS"
+ },
+ {
+  "s": 60.1,
+  "d": 2.1,
+  "p": "L",
+  "k": "SIMULATION",
+  "v": "LEVEL 05",
+  "m": "STIMULATIONS ON",
+  "kind": "bar"
+ },
+ {
+  "s": 63.1,
+  "d": 2.3,
+  "p": "R",
+  "k": "SATISFACTION",
+  "v": "COMPLETE",
+  "m": "1 USER"
+ },
+ {
+  "s": 68.1,
+  "d": 2,
+  "p": "L",
+  "k": "EXECUTION",
+  "v": "QUEUED",
+  "m": "AWAITING ORDER"
+ },
+ {
+  "s": 74,
+  "d": 1.1,
+  "p": "R",
+  "k": "IDENTITY",
+  "v": "EGGPLANT",
+  "m": "ASSIGNING"
+ },
+ {
+  "s": 75.1,
+  "d": 1.9,
+  "p": "L",
+  "k": "IDENTITY",
+  "v": "EGGPLANT",
+  "m": "NUTRIENTS 88%",
+  "kind": "bar"
+ },
+ {
+  "s": 77,
+  "d": 2,
+  "p": "R",
+  "k": "IDENTITY",
+  "v": "TOMATO",
+  "m": "ANTIOXIDANTS 71%",
+  "kind": "bar"
+ },
+ {
+  "s": 81,
+  "d": 2,
+  "p": "R",
+  "k": "IDENTITY",
+  "v": "TABBY CAT",
+  "m": "PURR"
+ },
+ {
+  "s": 83.1,
+  "d": 1.9,
+  "p": "L",
+  "k": "IDENTITY",
+  "v": "TABBY CAT",
+  "m": "PURR",
+  "kind": "wave"
+ },
+ {
+  "s": 85.1,
+  "d": 2.8,
+  "p": "R",
+  "k": "IDENTITY",
+  "v": "ONLY GOD",
+  "m": "PROOF 100%",
+  "kind": "bar"
+ },
+ {
+  "s": 88.1,
+  "d": 2.1,
+  "p": "R",
+  "k": "SWITCH GENDER",
+  "v": "F -> M",
+  "m": "MIRRORED",
+  "kind": "bar"
+ },
+ {
+  "s": 95.1,
+  "d": 2.1,
+  "p": "L",
+  "k": "SWITCH ROLE",
+  "v": "S -> M",
+  "m": "INVERTED",
+  "kind": "bar"
+ },
+ {
+  "s": 100.1,
+  "d": 3,
+  "p": "R",
+  "k": "FRAGMENTS",
+  "v": "ERASING",
+  "m": "FRAGMENTS LEFT",
+  "kind": "count",
+  "from": 4096,
+  "to": 0,
+  "cf": "i"
+ },
+ {
+  "s": 103,
+  "d": 2.2,
+  "p": "L",
+  "k": "VIBRATION",
+  "v": "SENSING",
+  "m": "f = 0.000",
+  "kind": "count",
+  "from": 0,
+  "to": 1,
+  "cf": "f3"
+ },
+ {
+  "s": 107,
+  "d": 2.4,
+  "p": "R",
+  "k": "COMPLETION",
+  "v": "REACHED",
+  "m": "1 OF 1"
+ },
+ {
+  "s": 110.1,
+  "d": 8.4,
+  "p": "L",
+  "k": "ABSENCE",
+  "v": "YOU HAVE LEFT",
+  "m": "USERS",
+  "kind": "count",
+  "from": 1,
+  "to": 0,
+  "cf": "i"
+ },
+ {
+  "s": 116.1,
+  "d": 2.1,
+  "p": "R",
+  "k": "STATE",
+  "v": "ISOLATED",
+  "m": "1 PROCESS"
+ },
+ {
+  "s": 119.1,
+  "d": 2.9,
+  "p": "L",
+  "k": "MEMORY",
+  "v": "DEALLOCATING",
+  "m": "FRAGMENT",
+  "kind": "count",
+  "from": 0,
+  "to": 4096,
+  "cf": "i"
+ },
+ {
+  "s": 125.1,
+  "d": 2.1,
+  "p": "R",
+  "k": "GOD",
+  "v": "CHALLENGED",
+  "m": "ARGUMENT PENDING"
+ },
+ {
+  "s": 129,
+  "d": 3,
+  "p": "C",
+  "k": "",
+  "v": "",
+  "m": "",
+  "kind": "stamp",
+  "text": "ARGUMENT REJECTED"
+ },
+ {
+  "s": 134.1,
+  "d": 2.1,
+  "p": "L",
+  "k": "CLAUSE 01",
+  "v": "ILLEGAL",
+  "m": "proof undefined"
+ },
+ {
+  "s": 137.1,
+  "d": 2.1,
+  "p": "L",
+  "k": "CLAUSE 02",
+  "v": "ILLEGAL",
+  "m": "love out of range"
+ },
+ {
+  "s": 140.1,
+  "d": 2.1,
+  "p": "L",
+  "k": "CLAUSE 03",
+  "v": "ILLEGAL",
+  "m": "user not found"
+ },
+ {
+  "s": 143.1,
+  "d": 2.1,
+  "p": "L",
+  "k": "CLAUSE 04",
+  "v": "ILLEGAL",
+  "m": "god out of scope"
+ },
+ {
+  "s": 145,
+  "d": 2.3,
+  "p": "R",
+  "k": "GOD",
+  "v": "SILENT",
+  "m": "NO REPLY"
+ },
+ {
+  "s": 148.1,
+  "d": 3,
+  "p": "L",
+  "k": "ORDER",
+  "v": "EXECUTION",
+  "m": "4 CHUNKS / 1 PROCESS"
+ },
+ {
+  "s": 153,
+  "d": 2.5,
+  "p": "L",
+  "k": "CHUNK",
+  "v": "2 / 4",
+  "m": "CORE SEGMENT"
+ },
+ {
+  "s": 158.943,
+  "d": 3.822,
+  "p": "C",
+  "kind": "bigcount",
+  "num": "1",
+  "text": "EIN",
+  "slot": 0
+ },
+ {
+  "s": 159.425,
+  "d": 3.34,
+  "p": "C",
+  "kind": "bigcount",
+  "num": "2",
+  "text": "DOS",
+  "slot": 1
+ },
+ {
+  "s": 159.837,
+  "d": 2.928,
+  "p": "C",
+  "kind": "bigcount",
+  "num": "3",
+  "text": "TROIS",
+  "slot": 2
+ },
+ {
+  "s": 160.342,
+  "d": 2.423,
+  "p": "C",
+  "kind": "bigcount",
+  "num": "4",
+  "text": "NE",
+  "slot": 3
+ },
+ {
+  "s": 160.783,
+  "d": 1.982,
+  "p": "C",
+  "kind": "bigcount",
+  "num": "5",
+  "text": "FEM",
+  "slot": 4
+ },
+ {
+  "s": 161.265,
+  "d": 1.5,
+  "p": "C",
+  "kind": "bigcount",
+  "num": "6",
+  "text": "LIU",
+  "slot": 5
+ },
+ {
+  "s": 163.1,
+  "d": 3.6,
+  "p": "R",
+  "k": "ALGEBRA",
+  "v": "love = f(x)",
+  "m": "SOLVED",
+  "kind": "bar"
+ },
+ {
+  "s": 167.2,
+  "d": 3.4,
+  "p": "R",
+  "k": "ALGEBRA",
+  "v": "f(x) = you",
+  "m": "SOLVED",
+  "kind": "bar"
+ },
+ {
+  "s": 171.2,
+  "d": 3.4,
+  "p": "R",
+  "k": "ALGEBRA",
+  "v": "dx = me",
+  "m": "SOLVED",
+  "kind": "bar"
+ },
+ {
+  "s": 177.0,
+  "d": 3.4,
+  "p": "C",
+  "kind": "bigstamp",
+  "text": "TRAPPED IN LOVE",
+  "big": 1
+ },
+ {
+  "s": 177.1,
+  "d": 3.3,
+  "p": "L",
+  "k": "STATE",
+  "v": "TRAPPED",
+  "m": "IN LOVE",
+  "kind": "bar"
+ },
+ {
+  "s": 181.1,
+  "d": 2.5,
+  "p": "R",
+  "k": "QUESTION",
+  "v": "ANSWERED",
+  "m": "ALL OF IT"
+ },
+ {
+  "s": 187,
+  "d": 2.5,
+  "p": "R",
+  "k": "TRAP",
+  "v": "CLOSED",
+  "m": "0 ESCAPE"
+ },
+ {
+  "s": 193,
+  "d": 2.5,
+  "p": "C",
+  "kind": "bigstamp",
+  "text": "TERMINATING"
+ },
+ {
+  "s": 193.1,
+  "d": 2.5,
+  "p": "L",
+  "k": "PROCESS",
+  "v": "TERMINATING",
+  "m": "SIGKILL",
+  "kind": "bar"
+ },
+ {
+  "s": 196.1,
+  "d": 2.5,
+  "p": "R",
+  "k": "MEMORY",
+  "v": "DEALLOCATED",
+  "m": "0 BYTES"
+ },
+ {
+  "s": 199.1,
+  "d": 2.5,
+  "p": "L",
+  "k": "IDENTITY",
+  "v": "--",
+  "m": "NULL"
+ },
+ {
+  "s": 202.1,
+  "d": 2.5,
+  "p": "R",
+  "k": "EXECUTION",
+  "v": "COMPLETE",
+  "m": "PROCESS 0x1F"
+ },
+ {
+  "s": 206.007,
+  "d": 2.2,
+  "p": "C",
+  "kind": "bigstamp",
+  "text": "EXECUTION"
+ }
+]

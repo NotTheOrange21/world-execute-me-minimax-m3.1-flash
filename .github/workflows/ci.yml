@@ -1,0 +1,51 @@
+name: verify
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  gates:
+    name: the audio-free gates
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: install the analysis dependencies
+        run: python3 -m pip install -r requirements.txt
+
+      - name: the tools compile
+        run: python3 -m compileall -q work
+
+      - name: the generators parse
+        run: |
+          for f in work/*.mjs; do node --check "$f"; done
+
+      - name: the maths state machine
+        run: node work/test_mathstate.js
+
+      - name: zero CJK characters in the rendered project
+        run: python3 work/audit_cjk.py
+
+  quality-gate:
+    name: lint and check (needs the source audio)
+    runs-on: ubuntu-latest
+    # The audio is the author's own material and is not in the repository.
+    # To run this job, put world.execute(me);.aac in the repository root and
+    # uncomment the steps below.
+    if: false
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: lint
+        run: npx --yes hyperframes@latest lint mv
+      - name: check
+        run: npx --yes hyperframes@latest check --json mv

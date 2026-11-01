@@ -1,0 +1,124 @@
+{
+ "note": "The single source of truth for the maths verse. The figures (stage), the annotations (overlay) and the read-outs (events) are all generated from this, so a figure, its name and its read-out can never drift apart. Every figure follows the same cycle: draw t0->t1, hold to t2, erase t2->t3, and the next one begins only afterwards. The single documented exception is g6: the curve stays on the sheet while its limit (g7) is drawn on top of it, because a limit without its curve means nothing.",
+ "figures": [
+  {
+   "g": 0,
+   "t0": 29,
+   "t1": 30.3,
+   "t2": 30.55,
+   "t3": 30.85,
+   "labels": [
+    "m0"
+   ],
+   "readout": "PLOT 01/08",
+   "name": "SET OF POINTS",
+   "sub": "N = 125",
+   "p": "L"
+  },
+  {
+   "g": 1,
+   "t0": 31,
+   "t1": 32.3,
+   "t2": 32.55,
+   "t3": 32.85,
+   "labels": [
+    "m1",
+    "mx",
+    "my",
+    "mz"
+   ],
+   "readout": "PLOT 02/08",
+   "name": "DIMENSION",
+   "sub": "3 AXES / 4TH DRAWN",
+   "p": "L"
+  },
+  {
+   "g": 2,
+   "t0": 33,
+   "t1": 33.7,
+   "t2": 33.85,
+   "t3": 34.05,
+   "labels": [
+    "m2",
+    "m2r"
+   ],
+   "readout": "PLOT 03/08",
+   "name": "CIRCLE",
+   "sub": "r = 1.020",
+   "p": "L"
+  },
+  {
+   "g": 3,
+   "t0": 34.2,
+   "t1": 35.9,
+   "t2": 36.35,
+   "t3": 36.85,
+   "labels": [
+    "m3",
+    "m3b"
+   ],
+   "readout": "PLOT 04/08",
+   "name": "CIRCUMFERENCE",
+   "sub": "C =",
+   "p": "R"
+  },
+  {
+   "g": 4,
+   "t0": 37,
+   "t1": 37.7,
+   "t2": 37.85,
+   "t3": 38.05,
+   "labels": [
+    "m4",
+    "m4b"
+   ],
+   "readout": "PLOT 05/08",
+   "name": "SINE WAVE",
+   "sub": "A = 0.660",
+   "p": "L"
+  },
+  {
+   "g": 5,
+   "t0": 38.2,
+   "t1": 39.3,
+   "t2": 39.55,
+   "t3": 39.85,
+   "labels": [
+    "m5"
+   ],
+   "readout": "PLOT 06/08",
+   "name": "TANGENTS",
+   "sub": "n = 20",
+   "p": "R"
+  },
+  {
+   "g": 6,
+   "t0": 40,
+   "t1": 41.2,
+   "t2": 43.25,
+   "t3": 43.8,
+   "labels": [
+    "m6"
+   ],
+   "readout": "PLOT 07/08",
+   "name": "APPROACHING INFINITY",
+   "sub": "x ->",
+   "p": "L"
+  },
+  {
+   "g": 7,
+   "t0": 42,
+   "t1": 42.9,
+   "t2": 43.25,
+   "t3": 43.8,
+   "labels": [
+    "m7",
+    "m7b"
+   ],
+   "readout": "PLOT 08/08",
+   "name": "LIMITATION",
+   "sub": "eps = 0.000",
+   "p": "R"
+  }
+ ]
+}
