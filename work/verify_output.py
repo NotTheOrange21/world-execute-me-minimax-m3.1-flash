@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import subprocess, os
+import subprocess, os, wave
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 def delivered_audio(path):
@@ -18,7 +18,6 @@ import numpy as np
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "output.mp4")
 WORK = os.path.join(ROOT, "work")
-WAV = os.path.join(WORK, "out_audio.wav")
 
 def sh(*a):
     return subprocess.run(a, capture_output=True, text=True).stdout.strip()
@@ -51,8 +50,6 @@ print("  fps correct           :", vs[0]["r_frame_rate"] == "60/1")
 print("  has video + audio     :", len(vs) == 1 and len(as_) == 1)
 
 # ---------- 2. decode the delivered audio ----------
-subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", OUT, "-vn", "-ac", "1",
-                "-ar", "44100", WAV], check=True)
 w = delivered_audio(OUT); n = w.getnframes(); sr = w.getframerate()
 x = np.frombuffer(w.readframes(n), dtype="<i2").astype(np.float32) / 32768.0
 w.close()

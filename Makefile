@@ -54,4 +54,4 @@ all: prepare build check test render mux verify
 
 clean:
 	rm -rf render work/_snapshot work/snapcmp
-	rm -f work/audio_mono.wav work/out_audio.wav work/*.png work/check*.json work/check*.err
+	rm -f work/audio_mono.wav work/out_audio.wav work/_out_audio.wav work/*.png work/check*.json work/check*.err

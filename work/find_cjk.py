@@ -1,5 +1,6 @@
-import io, re
+import io, os, re
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MV = os.path.join(ROOT, "mv")
 
 CJK = re.compile(r"[\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]")
 p = os.path.join(MV, "compositions", "captions.html")
