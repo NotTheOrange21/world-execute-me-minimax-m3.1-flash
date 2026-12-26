@@ -1,4 +1,4 @@
-import wave, numpy as np, json
+import os, wave, numpy as np, json
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 w = wave.open(ROOT + '/work/audio_mono.wav', 'rb')

@@ -243,9 +243,11 @@
 
     window.addEventListener("hf-seek", function (e) {
       var t = e.detail.time;
-      var si = Math.max(0, Math.min(nSpec - 1, Math.round(t * SPEC.fps)));
+      var specNow = window.__HF_SPECTRUM || SPEC;
+      var nSpecNow = Math.max(1, Math.floor(specNow.bands.length / NB));
+      var si = Math.max(0, Math.min(nSpecNow - 1, Math.round(t * specNow.fps)));
       for (var b = 0; b < NB; b++) {
-        var v = SPEC.bands[si * NB + b];
+        var v = specNow.bands[si * NB + b];
         bars[b].style.transform = "scaleY(" + (0.06 + v * 0.94).toFixed(3) + ")";
       }
       var bi = beatIndexAt(t);

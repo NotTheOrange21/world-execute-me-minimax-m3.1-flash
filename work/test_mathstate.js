@@ -122,3 +122,4 @@ for (const tt of [30.0, 31.5, 33.0, 37.2, 38.0, 39.0, 41.0, 42.5, 43.5]) {
 
 console.log('');
 console.log(bad === 0 ? 'ALL MATHS CHECKS PASSED' : bad + ' FAILURES');
+if (bad > 0) process.exit(1);

@@ -1,5 +1,4 @@
 #!/usr/bin/env python3
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 """measure_motion.py — count discrete animation events per window in output.mp4."""
 import os, subprocess, sys

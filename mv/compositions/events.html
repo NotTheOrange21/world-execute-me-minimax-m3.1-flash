@@ -449,7 +449,9 @@
 
     window.addEventListener("hf-seek", function (ev) {
       var t = ev.detail.time;
-      var si = clamp(Math.round(t * spec.fps), 0, nSpec - 1);
+      var specNow = window.__HF_SPECTRUM || spec;
+      var nSpecNow = Math.max(1, Math.floor(specNow.bands.length / NB));
+      var si = clamp(Math.round(t * specNow.fps), 0, nSpecNow - 1);
 
       /* the plotter coordinate readout follows the travelling head */
       if (t >= 28.8 && t <= 46.4) {
@@ -486,7 +488,7 @@
         if (sl.bar) sl.bar.style.transform = "scaleX(" + eu.toFixed(3) + ")";
         if (sl.wave.length) {
           for (var v = 0; v < sl.wave.length; v++) {
-            var band = spec.bands[si * NB + (v % NB)];
+            var band = specNow.bands[si * NB + (v % NB)];
             var ph = t * 6.0 - v * 0.55;
             var h = 0.12 + 0.55 * band + 0.33 * Math.abs(Math.sin(ph));
             sl.wave[v].style.transform = "scaleY(" + Math.min(1, h).toFixed(3) + ")";

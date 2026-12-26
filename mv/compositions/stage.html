@@ -200,9 +200,9 @@
       "  int bi = int(aBand + 0.5);",
       "  float amp = 0.0;",
       "  for (int k = 0; k < 16; k++){ if (k == bi) amp = uBand[k]; }",
-      "  vAmp = amp; vBand = aBand;",
       "  float t = uTime;",
       "  float f = aBand / 15.0;",
+      "  vAmp = amp; vBand = f;",
       "  float gone = step(1.0 - uEmpty, aSeed.z);",
       "  float ang = atan(aSeed.y, aSeed.x);",
       "  float spin = t * (0.06 + 0.30*uMid) * (f*1.8 - 0.6);",
@@ -796,8 +796,11 @@
       return c;
     }
     function bandAt(t, b) {
-      var i = clamp(Math.round(t * SPEC_FPS), 0, nSpec - 1);
-      return specData.bands[i * NB + b];
+      var sd = window.__HF_SPECTRUM || specData;
+      var sfps = sd.fps || 60;
+      var ns = Math.max(1, Math.floor(sd.bands.length / NB));
+      var i = clamp(Math.round(t * sfps), 0, ns - 1);
+      return sd.bands[i * NB + b];
     }
 
     function renderAt(t) {

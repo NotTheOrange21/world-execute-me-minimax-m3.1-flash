@@ -23,15 +23,18 @@ jobs:
       - name: the tools compile
         run: python3 -m compileall -q work
 
-      - name: the generators parse
+      - name: the generators and scripts parse
         run: |
-          for f in work/*.mjs; do node --check "$f"; done
+          for f in work/*.mjs work/*.js; do node --check "$f"; done
 
       - name: the maths state machine
         run: node work/test_mathstate.js
 
       - name: zero CJK characters in the rendered project
         run: python3 work/audit_cjk.py
+
+      - name: data invariants, generator sync, and pipeline unit tests
+        run: python3 -B work/test_pipeline.py
 
   quality-gate:
     name: lint and check (needs the source audio)
